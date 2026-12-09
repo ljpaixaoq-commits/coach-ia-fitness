@@ -1,7 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Profile } from '../types';
-import { User, Shield, Calendar, Building, Clock, Droplets, Phone, Mail, Pencil, X, Save, Scale, Target, Camera, Trash2 } from 'lucide-react';
-import { uploadAvatar, deleteAvatar } from '../lib/db';
+import { User, Shield, Calendar, Building, Clock, Droplets, Phone, Mail, Pencil, X, Save, Scale, Target, Camera, Trash2, GraduationCap } from 'lucide-react';
+import { uploadAvatar, deleteAvatar, listProfessorOptions, ProfessorOption } from '../lib/db';
 
 interface ProfileViewProps {
   activeProfile: Profile;
@@ -19,8 +19,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ activeProfile, onUpdat
   const [gymName, setGymName] = useState(activeProfile.gym_name || '');
   const [preferredTime, setPreferredTime] = useState(activeProfile.preferred_training_time || '07:00');
   const [dailyWater, setDailyWater] = useState(String(activeProfile.daily_water_target_ml || 3000));
+  const [professorId, setProfessorId] = useState(activeProfile.professor_id || '');
+  const [professorOptions, setProfessorOptions] = useState<ProfessorOption[]>([]);
   const [avatarLoading, setAvatarLoading] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setProfessorId(activeProfile.professor_id || '');
+  }, [activeProfile.id, activeProfile.professor_id]);
+
+  useEffect(() => {
+    if (activeProfile.role !== 'member') return;
+    listProfessorOptions().then(setProfessorOptions).catch(() => setProfessorOptions([]));
+  }, [activeProfile.role]);
 
   const resetForm = () => {
     setName(activeProfile.name);
@@ -33,6 +44,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ activeProfile, onUpdat
     setGymName(activeProfile.gym_name || '');
     setPreferredTime(activeProfile.preferred_training_time || '07:00');
     setDailyWater(String(activeProfile.daily_water_target_ml || 3000));
+    setProfessorId(activeProfile.professor_id || '');
   };
 
   const handleAvatarFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -78,7 +90,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ activeProfile, onUpdat
       target_weight: activeProfile.target_weight,
       gym_name: gymName || undefined,
       preferred_training_time: preferredTime,
-      daily_water_target_ml: parseInt(dailyWater, 10) || activeProfile.daily_water_target_ml
+      daily_water_target_ml: parseInt(dailyWater, 10) || activeProfile.daily_water_target_ml,
+      professor_id: activeProfile.role === 'member' ? (professorId || null) : null
     });
     setIsEditing(false);
   };
@@ -132,7 +145,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ activeProfile, onUpdat
             <p className="text-lg font-bold text-white">{activeProfile.nickname || activeProfile.name}</p>
             <p className="text-xs text-slate-400 capitalize flex items-center space-x-1">
               <Shield className="w-3.5 h-3.5 text-blue-400" />
-              <span>{activeProfile.role === 'admin' ? 'Admin' : 'Usuário'}</span>
+              <span>{activeProfile.role === 'admin' ? 'Admin' : activeProfile.role === 'professor' ? 'Professor' : 'Aluno'}</span>
             </p>
             {activeProfile.email && (
               <p className="text-xs text-slate-500 flex items-center space-x-1">
@@ -225,6 +238,22 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ activeProfile, onUpdat
             </span>
           )}
         </div>
+
+        {activeProfile.role === 'member' && (
+          <div className="p-3 rounded-xl bg-dark-850 border border-indigo-900/50">
+            <span className="text-slate-500 block">Professor</span>
+            <span className="text-sm font-bold text-white flex items-center space-x-1">
+              <GraduationCap className="w-3.5 h-3.5 text-indigo-400" />
+              <span>
+                {professorOptions.find(p => p.id === activeProfile.professor_id)?.name
+                  || (activeProfile.professor_id ? 'Professor vinculado' : 'Sem vínculo — usando Coach IA')}
+              </span>
+            </span>
+            <span className="text-xs text-slate-500 mt-1 block">
+              Use o botão Editar para vincular ou trocar de professor.
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Modal Editar */}
@@ -329,6 +358,27 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ activeProfile, onUpdat
               <p className="text-[11px] text-slate-500">
                 Para ajustar seu peso, use a aba <span className="text-emerald-400 font-semibold">Peso &amp; Evolução</span> no menu lateral.
               </p>
+
+              {activeProfile.role === 'member' && (
+                <div>
+                  <label className="text-slate-400 block mb-1">Professor</label>
+                  <select
+                    value={professorId}
+                    onChange={(e) => setProfessorId(e.target.value)}
+                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                  >
+                    <option value="">Sem vínculo — usar Coach IA</option>
+                    {professorOptions.map((professor) => (
+                      <option key={professor.id} value={professor.id}>
+                        {professor.name}{professor.nickname ? ` (${professor.nickname})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Ao vincular, seu professor poderá montar treinos para você. Seus dados pessoais continuam privados.
+                  </p>
+                </div>
+              )}
 
               <div>
                 <label className="text-slate-400 block mb-1">Academia / Unidade</label>

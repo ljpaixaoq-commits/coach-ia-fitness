@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
-import { Flame, Loader2, Lock, User, AlertCircle, CheckCircle2, ArrowLeft, KeyRound, CalendarDays, Phone, ImagePlus } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Flame, Loader2, Lock, User, AlertCircle, CheckCircle2, ArrowLeft, KeyRound, CalendarDays, Phone, ImagePlus, GraduationCap, Users } from 'lucide-react';
 import { formatCPF, formatPhone, onlyDigits } from '../lib/auth';
+import { listProfessorOptions, ProfessorOption } from '../lib/db';
 
 interface AuthViewProps {
   onLogin: (username: string, password: string) => Promise<void>;
@@ -10,6 +11,8 @@ interface AuthViewProps {
     cpf: string;
     birthDate: string;
     gender?: string;
+    role?: 'member' | 'professor';
+    professorId?: string | null;
     nickname?: string;
     avatarUrl?: string;
     avatarFile?: File | null;
@@ -98,6 +101,9 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [role, setRole] = useState<'member' | 'professor'>('member');
+  const [professorId, setProfessorId] = useState('');
+  const [professorOptions, setProfessorOptions] = useState<ProfessorOption[]>([]);
   const [birthDay, setBirthDay] = useState('');
   const [birthMonth, setBirthMonth] = useState('');
   const [birthYear, setBirthYear] = useState('');
@@ -109,6 +115,15 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [resetStep, setResetStep] = useState<ResetStep>('identity');
   const [resetAccountId, setResetAccountId] = useState<string | null>(null);
   const [resetUserName, setResetUserName] = useState('');
+
+  useEffect(() => {
+    if (mode !== 'register') return;
+    listProfessorOptions().then(setProfessorOptions).catch(() => setProfessorOptions([]));
+  }, [mode]);
+
+  useEffect(() => {
+    if (role === 'professor') setProfessorId('');
+  }, [role]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,10 +150,10 @@ export const AuthView: React.FC<AuthViewProps> = ({
       if (!birthDate) return;
       setPending(true);
       try {
-        await onRegister({ name, email, cpf: username, birthDate, nickname, avatarUrl, avatarFile, phone }, password);
+        await onRegister({ name, email, cpf: username, birthDate, role, professorId: professorId || null, nickname, avatarUrl, avatarFile, phone }, password);
         setSuccess('Cadastro realizado! Sua conta será analisada pelo administrador e ativada em breve.');
         setMode('login');
-        setPassword(''); setConfirmPassword(''); setName(''); setNickname(''); if (avatarPreview) URL.revokeObjectURL(avatarPreview); setAvatarFile(null); setAvatarPreview(''); setAvatarUrl(''); setEmail(''); setBirthDay(''); setBirthMonth(''); setBirthYear(''); setPhone(''); setUsername('');
+        setPassword(''); setConfirmPassword(''); setName(''); setNickname(''); if (avatarPreview) URL.revokeObjectURL(avatarPreview); setAvatarFile(null); setAvatarPreview(''); setAvatarUrl(''); setEmail(''); setBirthDay(''); setBirthMonth(''); setBirthYear(''); setPhone(''); setUsername(''); setRole('member'); setProfessorId('');
       } catch (err) {
         // error already set in store
       } finally {
@@ -307,6 +322,29 @@ export const AuthView: React.FC<AuthViewProps> = ({
             {/* Register fields */}
             {mode === 'register' && (
               <>
+                <div>
+                  <label className="mb-1.5 flex items-center space-x-1.5 text-xs text-slate-500">
+                    <Users className="w-3.5 h-3.5" />
+                    <span>Tipo de perfil</span>
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setRole('member')}
+                      className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-colors ${role === 'member' ? 'bg-blue-600/20 border-blue-500 text-blue-200' : 'bg-dark-850 border-slate-700 text-slate-400 hover:text-slate-200'}`}
+                    >
+                      Sou Aluno
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRole('professor')}
+                      className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-colors flex items-center justify-center space-x-1.5 ${role === 'professor' ? 'bg-emerald-600/20 border-emerald-500 text-emerald-200' : 'bg-dark-850 border-slate-700 text-slate-400 hover:text-slate-200'}`}
+                    >
+                      <GraduationCap className="w-3.5 h-3.5" />
+                      <span>Sou Professor</span>
+                    </button>
+                  </div>
+                </div>
                 <input
                   className={inputClass}
                   type="text"
@@ -381,6 +419,30 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   onMonthChange={setBirthMonth}
                   onYearChange={setBirthYear}
                 />
+
+                {role === 'member' && (
+                  <div>
+                    <label className="mb-1.5 flex items-center space-x-1.5 text-xs text-slate-500">
+                      <GraduationCap className="w-3.5 h-3.5" />
+                      <span>Professor (opcional)</span>
+                    </label>
+                    <select
+                      className={inputClass}
+                      value={professorId}
+                      onChange={(e) => setProfessorId(e.target.value)}
+                    >
+                      <option value="">Sem professor — usar Coach IA</option>
+                      {professorOptions.map((professor) => (
+                        <option key={professor.id} value={professor.id}>
+                          {professor.name}{professor.nickname ? ` (${professor.nickname})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1.5 text-[11px] text-slate-500">
+                      Você poderá vincular ou trocar de professor depois no seu perfil.
+                    </p>
+                  </div>
+                )}
               </>
             )}
 

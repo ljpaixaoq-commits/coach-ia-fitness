@@ -422,6 +422,77 @@ function mapTemplateToExercise(ex: ExerciseTemplate, setsMultiplier: number, ord
   };
 }
 
+export interface ExerciseSearchOption {
+  id: string;
+  family: string;
+  name: string;
+  muscle_group: string;
+  exercise_type: 'strength' | 'cardio' | 'isometric';
+  sets: number;
+  reps_target: string;
+  rest_time_seconds: number;
+  video_url?: string;
+  demo_instructions: string;
+}
+
+const EXERCISE_OPTIONS: ExerciseSearchOption[] = Object.entries(EXERCISE_DB).flatMap(([family, templates]) =>
+  templates.map((t, index) => ({
+    id: `${family}-${index}`,
+    family,
+    name: t.name,
+    muscle_group: t.muscle,
+    exercise_type: t.type,
+    sets: t.sets,
+    reps_target: t.reps,
+    rest_time_seconds: t.rest,
+    video_url: t.video_url,
+    demo_instructions: t.demo_instructions
+  }))
+);
+
+export function getExerciseMuscleGroups(): string[] {
+  return Array.from(new Set(EXERCISE_OPTIONS.map(o => o.muscle_group))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}
+
+export function searchExerciseOptions(query: string, muscleGroup?: string): ExerciseSearchOption[] {
+  const q = query.trim().toLowerCase();
+  const seen = new Set<string>();
+  return EXERCISE_OPTIONS.filter(option => {
+    if (muscleGroup && option.muscle_group !== muscleGroup) return false;
+    if (q && !`${option.name} ${option.muscle_group}`.toLowerCase().includes(q)) return false;
+    const key = option.name.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export function createExerciseFromOption(option: ExerciseSearchOption, order: number): WorkoutExercise {
+  const id = `ex-prof-${Date.now()}-${order}-${Math.random().toString(36).slice(2, 6)}`;
+  return {
+    id,
+    workout_id: '',
+    name: option.name,
+    muscle_group: option.muscle_group,
+    exercise_type: option.exercise_type,
+    sets: option.sets,
+    reps_target: option.reps_target,
+    default_weight_kg: 0,
+    duration_minutes: option.exercise_type === 'cardio' ? parseInt(option.reps_target) || 15 : undefined,
+    rest_time_seconds: option.rest_time_seconds,
+    video_url: option.video_url,
+    demo_instructions: option.demo_instructions,
+    order_index: order,
+    completed: false,
+    sets_data: Array.from({ length: option.sets }, (_, i) => ({
+      set_number: i + 1,
+      reps_target: option.reps_target,
+      weight_kg: 0,
+      completed: false
+    }))
+  };
+}
+
 const MUSCLE_FAMILIES: Record<string, string[]> = {
   chest: ['Peito'],
   back: ['Costas', 'Trapézio'],

@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'member';
+export type UserRole = 'admin' | 'member' | 'professor';
 export type Gender = 'male' | 'female' | 'other';
 export type ActivityLevel = 'sedentary' | 'moderate' | 'intense' | 'athlete';
 export type FitnessGoal = 'lose_weight' | 'hypertrophy' | 'endurance' | 'health';
@@ -20,6 +20,7 @@ export interface UserAccount {
 export interface Profile {
   id: string;
   user_id?: string;
+  professor_id?: string | null;
   name: string;
   nickname?: string;
   email?: string;

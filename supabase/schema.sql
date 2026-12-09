@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS perfis (
     email TEXT,
     telefone TEXT,
     url_avatar TEXT,
-    papel TEXT DEFAULT 'member', -- 'admin', 'member'
+    papel TEXT DEFAULT 'member', -- 'admin', 'member', 'professor'
+    professor_id TEXT, -- vínculo do aluno com o professor responsável
     genero TEXT, -- 'male', 'female', 'other'
     idade INTEGER,
     altura NUMERIC(5,2), -- em cm (ex: 178.5)
@@ -34,8 +35,11 @@ CREATE TABLE IF NOT EXISTS perfis (
     cpf TEXT,
     data_nascimento DATE,
     criado_em TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    atualizado_em TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+    atualizado_em TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    CONSTRAINT fk_perfis_professor FOREIGN KEY (professor_id) REFERENCES perfis(id) ON DELETE SET NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_perfis_professor ON perfis(professor_id);
 
 -- 2. CONTAS DE USUÁRIO (Login/Acesso - separada dos dados pessoais)
 CREATE TABLE IF NOT EXISTS contas_usuario (
@@ -43,7 +47,7 @@ CREATE TABLE IF NOT EXISTS contas_usuario (
     perfil_id TEXT NOT NULL UNIQUE,
     nome_usuario TEXT NOT NULL UNIQUE,
     hash_senha TEXT NOT NULL,
-    papel TEXT NOT NULL DEFAULT 'member', -- 'admin', 'member'
+    papel TEXT NOT NULL DEFAULT 'member', -- 'admin', 'member', 'professor'
     ativo BOOLEAN NOT NULL DEFAULT FALSE,
     acesso_expira_em DATE,
     dias_acesso INTEGER,

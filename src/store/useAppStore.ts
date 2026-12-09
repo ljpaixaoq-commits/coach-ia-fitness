@@ -79,6 +79,7 @@ export type NavTab =
   | 'goals'
   | 'calendar'
   | 'profile'
+  | 'professor'
   | 'admin';
 
 // ── Helpers de resumo do treino ────────────────────────────────
@@ -717,6 +718,11 @@ export function useAppStore() {
   const userPhotos = photos.filter(p => p.profile_id === activeProfile.id);
   const userMessages = messages.filter(m => m.profile_id === activeProfile.id);
 
+  const professors = profiles.filter(p => p.role === 'professor');
+  const students = currentUser?.role === 'professor'
+    ? profiles.filter(p => p.professor_id === currentUser.profile_id)
+    : [];
+
   // Today's Date helpers
   const todayStr = new Date().toISOString().split('T')[0];
   const todayMeals = meals.filter(
@@ -904,6 +910,7 @@ export function useAppStore() {
   // Auto-finaliza o treino quando todos os exercícios são concluídos
   useEffect(() => {
     for (const w of workouts) {
+      if (w.profile_id !== activeProfile.id) continue;
       const allDone = (w.exercises?.length || 0) > 0 && w.exercises!.every(e => e.completed);
       const wasAllDone = prevAllCompletedRef.current.has(w.id);
       if (allDone && !wasAllDone) {
@@ -1404,6 +1411,29 @@ export function useAppStore() {
     deleteWorkouts(toDelete.map(w => w.id));
   };
 
+  // Professor: save a workout on behalf of a student
+  const saveWorkoutForProfile = async (workout: Workout): Promise<void> => {
+    const existing = workouts.find(w => w.id === workout.id);
+    const nextIds = new Set((workout.exercises ?? []).map(e => e.id));
+    const removed = (existing?.exercises ?? []).filter(e => !nextIds.has(e.id));
+    setWorkouts(prev => {
+      const exists = prev.some(w => w.id === workout.id);
+      return exists ? prev.map(w => (w.id === workout.id ? workout : w)) : [workout, ...prev];
+    });
+    await syncWorkout(workout);
+    for (const ex of workout.exercises ?? []) {
+      await syncWorkoutExercise(ex);
+    }
+    for (const ex of removed) {
+      await deleteWorkoutExercise(ex.id);
+    }
+  };
+
+  const deleteWorkoutForProfile = async (workoutId: string): Promise<void> => {
+    setWorkouts(prev => prev.filter(w => w.id !== workoutId));
+    await deleteWorkouts([workoutId]);
+  };
+
   return {
     dbConnected,
     currentUser,
@@ -1483,6 +1513,10 @@ export function useAppStore() {
     loadCoachHistory,
     generateAndSaveWorkout,
     clearWorkouts,
+    professors,
+    students,
+    saveWorkoutForProfile,
+    deleteWorkoutForProfile,
     smartDailySummary
   };
 }

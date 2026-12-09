@@ -12,20 +12,23 @@ import {
   Target,
   CalendarDays,
   User,
-  ShieldCheck
+  ShieldCheck,
+  GraduationCap
 } from 'lucide-react';
 
 interface SidebarProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   isAdmin?: boolean;
+  isProfessor?: boolean;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, isAdmin }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, isAdmin, isProfessor }) => {
   const baseItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, badge: null },
     { id: 'workouts', label: 'Treinos', icon: Dumbbell, badge: 'Hoje' },
     { id: 'aicoach', label: 'Coach IA', icon: Bot, badge: 'IA' },
+    ...(isProfessor ? [{ id: 'professor', label: 'Meus Alunos', icon: GraduationCap, badge: 'PRO' }] : []),
     { id: 'evolution', label: 'Peso & Evolução', icon: TrendingUp, badge: null },
     { id: 'nutrition', label: 'Alimentação', icon: UtensilsCrossed, badge: null },
     { id: 'supplements', label: 'Suplementos', icon: Pill, badge: null },

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Profile } from '../../types';
 import { NavTab } from '../../store/useAppStore';
-import { Users, Sparkles, Bell, ShieldCheck, Flame, LogOut } from 'lucide-react';
+import { Users, Sparkles, Bell, ShieldCheck, Flame, LogOut, GraduationCap } from 'lucide-react';
 import { ThemeToggle } from '../common/ThemeToggle';
 
 interface HeaderProps {
@@ -12,6 +12,7 @@ interface HeaderProps {
   onToggleTheme: () => void;
   currentUserName?: string;
   isAdmin?: boolean;
+  isProfessor?: boolean;
   onLogout: () => void;
 }
 
@@ -23,6 +24,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleTheme,
   currentUserName,
   isAdmin,
+  isProfessor,
   onLogout
 }) => {
   return (
@@ -53,6 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
             {activeTab === 'goals' && 'Metas & Hábitos'}
             {activeTab === 'calendar' && 'Calendário de Consistência'}
             {activeTab === 'profile' && 'Perfil'}
+            {activeTab === 'professor' && 'Meus Alunos & Montagem de Treinos'}
           </p>
         </div>
       </div>
@@ -65,6 +68,13 @@ export const Header: React.FC<HeaderProps> = ({
           <span className="hidden md:flex items-center space-x-1 px-2 py-1 rounded-lg bg-blue-500/10 border border-blue-500/30 text-[10px] font-bold text-blue-300">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>ADMIN</span>
+          </span>
+        )}
+
+        {isProfessor && (
+          <span className="hidden md:flex items-center space-x-1 px-2 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-bold text-emerald-300">
+            <GraduationCap className="w-3.5 h-3.5" />
+            <span>PROFESSOR</span>
           </span>
         )}
 

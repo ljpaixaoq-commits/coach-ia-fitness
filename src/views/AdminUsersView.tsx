@@ -16,7 +16,8 @@ import {
   AlertCircle,
   CheckCircle2,
   Filter,
-  ImagePlus
+  ImagePlus,
+  GraduationCap
 } from 'lucide-react';
 
 type FilterStatus = 'all' | 'active' | 'pending' | 'inactive' | 'expired';
@@ -60,7 +61,7 @@ interface AdminUsersViewProps {
   onLoad: () => Promise<void>;
   onToggleActive: (accountId: string, isActive: boolean) => Promise<void>;
   onSetExpiration: (accountId: string, expiresAt: string | null, days?: number) => Promise<void>;
-  onCreateUser?: (input: { name: string; cpf: string; birthDate: string; email?: string; nickname: string; avatarUrl?: string; avatarFile?: File | null }, password: string) => Promise<void>;
+  onCreateUser?: (input: { name: string; cpf: string; birthDate: string; email?: string; role?: 'member' | 'professor'; nickname: string; avatarUrl?: string; avatarFile?: File | null }, password: string) => Promise<void>;
   onUpdateUser?: (accountId: string, data: { name?: string; cpf?: string; birth_date?: string; email?: string; gender?: string; nickname?: string; avatar_url?: string }) => Promise<void>;
   onUpdatePassword?: (accountId: string, newPassword: string) => Promise<void>;
   error: string | null;
@@ -225,11 +226,12 @@ const EditUserModal: React.FC<{
 };
 
 const CreateUserModal: React.FC<{
-  onSave: (input: { name: string; cpf: string; birthDate: string; email?: string; nickname: string; avatarUrl?: string; avatarFile?: File | null }, password: string) => Promise<void>;
+  onSave: (input: { name: string; cpf: string; birthDate: string; email?: string; role?: 'member' | 'professor'; nickname: string; avatarUrl?: string; avatarFile?: File | null }, password: string) => Promise<void>;
   onClose: () => void;
 }> = ({ onSave, onClose }) => {
   const [name, setName] = useState('');
   const [nickname, setNickname] = useState('');
+  const [role, setRole] = useState<'member' | 'professor'>('member');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState('');
@@ -283,7 +285,7 @@ const CreateUserModal: React.FC<{
     if (password !== confirmPassword) { setError('As senhas não coincidem.'); return; }
     setSaving(true);
     try {
-      await onSave({ name: name.trim(), nickname: nickname.trim(), avatarUrl: avatarUrl || undefined, avatarFile, cpf: digits, birthDate, email: email || undefined }, password);
+      await onSave({ name: name.trim(), nickname: nickname.trim(), role, avatarUrl: avatarUrl || undefined, avatarFile, cpf: digits, birthDate, email: email || undefined }, password);
       setSuccess('Usuário criado com sucesso!');
       setTimeout(() => onClose(), 1200);
     } catch (e: any) { setError(e.message); } finally { setSaving(false); }
@@ -301,6 +303,13 @@ const CreateUserModal: React.FC<{
         {error && <div className="flex items-start space-x-2 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs"><AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" /><span>{error}</span></div>}
         {success && <div className="flex items-start space-x-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs"><CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" /><span>{success}</span></div>}
         <div className="space-y-3">
+          <div>
+            <div className="mb-1 text-xs text-slate-400">Tipo de perfil</div>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setRole('member')} className={`py-2 rounded-xl border text-xs font-bold ${role === 'member' ? 'bg-blue-600/20 border-blue-500 text-blue-200' : 'bg-dark-850 border-slate-700 text-slate-400'}`}>Aluno</button>
+              <button type="button" onClick={() => setRole('professor')} className={`py-2 rounded-xl border text-xs font-bold ${role === 'professor' ? 'bg-emerald-600/20 border-emerald-500 text-emerald-200' : 'bg-dark-850 border-slate-700 text-slate-400'}`}>Professor</button>
+            </div>
+          </div>
           <input className={inputClass} type="text" placeholder="Nome completo" value={name} onChange={(e) => setName(e.target.value)} />
           <input className={inputClass} type="text" placeholder="Apelido*" value={nickname} onChange={(e) => setNickname(e.target.value)} />
           <div>
@@ -529,6 +538,11 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                         {user.role === 'admin' && (
                           <span className="flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
                             <ShieldCheck className="w-3 h-3" /> ADMIN
+                          </span>
+                        )}
+                        {user.role === 'professor' && (
+                          <span className="flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                            <GraduationCap className="w-3 h-3" /> PROFESSOR
                           </span>
                         )}
                       </div>

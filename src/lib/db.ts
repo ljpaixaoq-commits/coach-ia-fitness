@@ -48,6 +48,7 @@ function safeJsonParse<T>(value: string, fallback: T): T {
 function mapProfile(p: any): Profile {
   return {
     id: p.id,
+    professor_id: p.professor_id ?? null,
     name: p.nome,
     nickname: p.apelido,
     email: p.email,
@@ -361,6 +362,7 @@ function mapAccount(a: any): UserAccount {
 function toProfileColumns(p: Profile): Record<string, any> {
   return {
     id: p.id,
+    professor_id: p.professor_id ?? null,
     nome: p.name,
     apelido: p.nickname,
     email: p.email,
@@ -895,7 +897,8 @@ export interface RegisterInput {
   cpf: string;
   birthDate: string;
   gender?: string;
-  role?: 'member' | 'admin';
+  role?: 'member' | 'admin' | 'professor';
+  professorId?: string | null;
   nickname?: string;
   avatarUrl?: string;
   avatarFile?: File | null;
@@ -930,6 +933,7 @@ export async function registerUser(input: RegisterInput, password: string): Prom
       cpf,
       data_nascimento: input.birthDate,
       papel: input.role || 'member',
+      professor_id: input.role === 'professor' ? null : (input.professorId || null),
       genero: input.gender || 'other',
       idade: calcAge(input.birthDate),
       altura: 0,
@@ -1015,6 +1019,45 @@ export async function listUsers(): Promise<UserWithProfile[]> {
   return (accounts || []).map(a => ({
     ...mapAccount(a),
     profile: profileMap.get(a.perfil_id) || null
+  }));
+}
+
+export interface ProfessorOption {
+  id: string;
+  name: string;
+  nickname?: string;
+}
+
+export async function listProfessorOptions(): Promise<ProfessorOption[]> {
+  const { data: accounts, error } = await supabase
+    .from('contas_usuario')
+    .select('perfil_id')
+    .eq('papel', 'professor')
+    .eq('ativo', true);
+
+  if (error) {
+    console.error('Erro ao listar professores:', error.message);
+    return [];
+  }
+
+  const ids = (accounts || []).map((a: { perfil_id: string }) => a.perfil_id).filter(Boolean);
+  if (ids.length === 0) return [];
+
+  const { data, error: profileError } = await supabase
+    .from('perfis')
+    .select('id, nome, apelido')
+    .in('id', ids)
+    .order('nome', { ascending: true });
+
+  if (profileError) {
+    console.error('Erro ao consultar perfis de professores:', profileError.message);
+    return [];
+  }
+
+  return (data || []).map((p: { id: string; nome: string; apelido?: string }) => ({
+    id: p.id,
+    name: p.nome,
+    nickname: p.apelido
   }));
 }
 
@@ -1126,7 +1169,8 @@ export async function registerUserAdmin(input: RegisterInput, password: string):
       telefone: input.phone || null,
       cpf,
       data_nascimento: input.birthDate,
-      papel: 'member',
+      papel: input.role || 'member',
+      professor_id: input.role === 'professor' ? null : (input.professorId || null),
       genero: input.gender || 'other',
       idade: calcAge(input.birthDate),
       altura: 0,
@@ -1149,7 +1193,7 @@ export async function registerUserAdmin(input: RegisterInput, password: string):
     perfil_id: profile.id,
     nome_usuario: cpf,
     hash_senha: passwordHash,
-    papel: 'member',
+    papel: input.role || 'member',
     ativo: true
   });
 

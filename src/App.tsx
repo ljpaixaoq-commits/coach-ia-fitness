@@ -20,6 +20,7 @@ import { CalendarView } from './views/CalendarView';
 import { ProfileView } from './views/ProfileView';
 import { AuthView } from './views/AuthView';
 import { AdminUsersView } from './views/AdminUsersView';
+import { ProfessorView } from './views/ProfessorView';
 
 import {
   TrendingUp,
@@ -30,6 +31,7 @@ import {
   CalendarDays,
   User,
   ShieldCheck,
+  GraduationCap,
   X
 } from 'lucide-react';
 
@@ -84,13 +86,14 @@ export function App() {
         onToggleTheme={store.toggleTheme}
         currentUserName={store.activeProfile.name}
         isAdmin={store.currentUser?.role === 'admin'}
+        isProfessor={store.currentUser?.role === 'professor'}
         onLogout={store.logout}
       />
 
       {/* 2. Main Content Area with Sidebar */}
       <div className="flex-1 flex overflow-hidden">
         {/* Desktop Sidebar */}
-        <Sidebar activeTab={store.activeTab} onSelectTab={store.setActiveTab} isAdmin={store.currentUser?.role === 'admin'} />
+        <Sidebar activeTab={store.activeTab} onSelectTab={store.setActiveTab} isAdmin={store.currentUser?.role === 'admin'} isProfessor={store.currentUser?.role === 'professor'} />
 
         {/* Dynamic Screen View */}
         <main ref={mainRef} className="flex-1 overflow-y-auto px-4 lg:px-8 py-6 max-w-7xl mx-auto w-full">
@@ -215,6 +218,16 @@ export function App() {
             <ProfileView activeProfile={store.activeProfile} onUpdate={store.updateProfile} />
           )}
 
+          {store.activeTab === 'professor' && store.currentUser?.role === 'professor' && (
+            <ProfessorView
+              professor={store.activeProfile}
+              students={store.students}
+              workouts={store.allWorkouts}
+              onSaveWorkout={store.saveWorkoutForProfile}
+              onDeleteWorkout={store.deleteWorkoutForProfile}
+            />
+          )}
+
           {store.activeTab === 'admin' && store.currentUser?.role === 'admin' && (
             <AdminUsersView
               users={store.adminUsers}
@@ -308,6 +321,16 @@ export function App() {
                 <User className="w-4 h-4" />
                 <span>Perfil</span>
               </button>
+
+              {store.currentUser?.role === 'professor' && (
+                <button
+                  onClick={() => { store.setActiveTab('professor'); setIsMobileMenuOpen(false); }}
+                  className="col-span-2 p-3 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center space-x-2 text-emerald-400 font-bold"
+                >
+                  <GraduationCap className="w-4 h-4" />
+                  <span>Meus Alunos</span>
+                </button>
+              )}
 
               {store.currentUser?.role === 'admin' && (
                 <button
