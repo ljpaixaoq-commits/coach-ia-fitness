@@ -2,6 +2,7 @@ import { supabase, isSupabaseConfigured } from './supabase';
 import { hashPassword, verifyPassword, onlyDigits, isValidCPF } from './auth';
 import { compressImageFile } from './image';
 import { sanitizeCoachMessage } from './ai-coach';
+import { DEFAULT_ACCESS_DAYS, addDaysToToday, isAccessExpired } from './access';
 import {
   Profile,
   Workout,
@@ -867,11 +868,10 @@ export async function loginUser(username: string, password: string): Promise<Log
   const ok = await verifyPassword(password, account.hash_senha);
   if (!ok) throw new Error('Senha incorreta.');
 
-  if (!account.ativo) throw new Error('Usuário inativo. Aguarde aprovação do administrador.');
+  if (!account.ativo) throw new Error('Usuário inativo. Entre em contato com o administrador.');
 
-  const today = new Date().toISOString().split('T')[0];
-  if (account.acesso_expira_em && account.acesso_expira_em < today) {
-    throw new Error('Acesso expirado. Entre em contato com o administrador.');
+  if (isAccessExpired(account.acesso_expira_em)) {
+    throw new Error('Acesso expirado. Entre em contato com o administrador para liberar novamente.');
   }
 
   const { data: profile, error: profileError } = await supabase
@@ -889,6 +889,17 @@ export async function loginUser(username: string, password: string): Promise<Log
     account: { ...mappedAccount, last_login_at: new Date().toISOString() },
     profile: mapProfile(profile)
   };
+}
+
+export async function getAccountSession(accountId: string): Promise<UserAccount | null> {
+  const { data, error } = await supabase
+    .from('contas_usuario')
+    .select('*')
+    .eq('id', accountId)
+    .maybeSingle();
+
+  if (error) throw new Error('Erro ao validar sessão: ' + error.message);
+  return data ? mapAccount(data) : null;
 }
 
 export interface RegisterInput {
@@ -921,6 +932,7 @@ export async function registerUser(input: RegisterInput, password: string): Prom
   if (existing) throw new Error('CPF já cadastrado.');
 
   const passwordHash = await hashPassword(password);
+  const accessExpiresAt = addDaysToToday(DEFAULT_ACCESS_DAYS);
 
   const { data: profile, error: profileError } = await supabase
     .from('perfis')
@@ -957,7 +969,9 @@ export async function registerUser(input: RegisterInput, password: string): Prom
     nome_usuario: cpf,
     hash_senha: passwordHash,
     papel: input.role || 'member',
-    ativo: false
+    ativo: true,
+    acesso_expira_em: accessExpiresAt,
+    dias_acesso: DEFAULT_ACCESS_DAYS
   });
 
   if (error) throw new Error('Erro ao criar conta: ' + error.message);
@@ -1031,7 +1045,7 @@ export interface ProfessorOption {
 export async function listProfessorOptions(): Promise<ProfessorOption[]> {
   const { data: accounts, error } = await supabase
     .from('contas_usuario')
-    .select('perfil_id')
+    .select('perfil_id, acesso_expira_em')
     .eq('papel', 'professor')
     .eq('ativo', true);
 
@@ -1040,7 +1054,10 @@ export async function listProfessorOptions(): Promise<ProfessorOption[]> {
     return [];
   }
 
-  const ids = (accounts || []).map((a: { perfil_id: string }) => a.perfil_id).filter(Boolean);
+  const ids = (accounts || [])
+    .filter((a: { perfil_id: string; acesso_expira_em?: string | null }) => !isAccessExpired(a.acesso_expira_em))
+    .map((a: { perfil_id: string }) => a.perfil_id)
+    .filter(Boolean);
   if (ids.length === 0) return [];
 
   const { data, error: profileError } = await supabase
@@ -1062,11 +1079,53 @@ export async function listProfessorOptions(): Promise<ProfessorOption[]> {
 }
 
 export async function setUserActive(accountId: string, isActive: boolean): Promise<void> {
+  const nowIso = new Date().toISOString();
+
+  if (!isActive) {
+    const { error } = await supabase
+      .from('contas_usuario')
+      .update({ ativo: false, atualizado_em: nowIso })
+      .eq('id', accountId);
+    if (error) throw new Error('Erro ao atualizar usuário: ' + error.message);
+    return;
+  }
+
+  const { data: account, error: accountError } = await supabase
+    .from('contas_usuario')
+    .select('acesso_expira_em')
+    .eq('id', accountId)
+    .maybeSingle();
+
+  if (accountError) throw new Error('Erro ao consultar usuário: ' + accountError.message);
+
+  const needsAccessGrant = !account?.acesso_expira_em || isAccessExpired(account.acesso_expira_em);
   const { error } = await supabase
     .from('contas_usuario')
-    .update({ ativo: isActive, atualizado_em: new Date().toISOString() })
+    .update({
+      ativo: true,
+      atualizado_em: nowIso,
+      ...(needsAccessGrant
+        ? { acesso_expira_em: addDaysToToday(DEFAULT_ACCESS_DAYS), dias_acesso: DEFAULT_ACCESS_DAYS }
+        : {})
+    })
     .eq('id', accountId);
+
   if (error) throw new Error('Erro ao atualizar usuário: ' + error.message);
+}
+
+export async function releaseUserAccess(accountId: string, days = DEFAULT_ACCESS_DAYS): Promise<void> {
+  const safeDays = Math.max(1, Math.trunc(days));
+  const { error } = await supabase
+    .from('contas_usuario')
+    .update({
+      ativo: true,
+      acesso_expira_em: addDaysToToday(safeDays),
+      dias_acesso: safeDays,
+      atualizado_em: new Date().toISOString()
+    })
+    .eq('id', accountId);
+
+  if (error) throw new Error('Erro ao liberar acesso: ' + error.message);
 }
 
 export async function setUserExpiration(accountId: string, expiresAt: string | null, days?: number): Promise<void> {
@@ -1158,6 +1217,8 @@ export async function registerUserAdmin(input: RegisterInput, password: string):
   if (existing) throw new Error('CPF já cadastrado.');
 
   const passwordHash = await hashPassword(password);
+  const role = input.role || 'member';
+  const accessExpiresAt = role === 'admin' ? null : addDaysToToday(DEFAULT_ACCESS_DAYS);
 
   const { data: profile, error: profileError } = await supabase
     .from('perfis')
@@ -1194,7 +1255,9 @@ export async function registerUserAdmin(input: RegisterInput, password: string):
     nome_usuario: cpf,
     hash_senha: passwordHash,
     papel: input.role || 'member',
-    ativo: true
+    ativo: true,
+    acesso_expira_em: accessExpiresAt,
+    dias_acesso: role === 'admin' ? null : DEFAULT_ACCESS_DAYS
   });
 
   if (error) throw new Error('Erro ao criar conta: ' + error.message);

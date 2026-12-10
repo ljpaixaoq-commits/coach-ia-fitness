@@ -5,6 +5,7 @@ import { Sidebar } from './components/layout/Sidebar';
 import { BottomNav } from './components/layout/BottomNav';
 import { RestTimerWidget } from './components/common/RestTimerWidget';
 import { SmartSummaryModal } from './components/common/SmartSummaryModal';
+import { AccessExpiryNotice } from './components/common/AccessExpiryNotice';
 
 // 11 Views
 import { DashboardView } from './views/DashboardView';
@@ -235,6 +236,7 @@ export function App() {
               onLoad={store.loadAdminUsers}
               onToggleActive={store.toggleUserActive}
               onSetExpiration={store.updateUserExpiration}
+              onReleaseAccess={store.releaseUserAccess}
               onCreateUser={store.registerUserAsAdmin}
               onUpdateUser={store.updateUserProfile}
               onUpdatePassword={store.updateUserPassword}
@@ -362,6 +364,14 @@ export function App() {
         summary={store.smartDailySummary}
         profile={store.activeProfile}
       />
+
+      {/* 7. Aviso diário de expiração do acesso (últimos 5 dias) */}
+      {store.currentUser && (
+        <AccessExpiryNotice
+          userId={store.currentUser.id}
+          expiresAt={store.currentUser.access_expires_at}
+        />
+      )}
     </div>
   );
 }

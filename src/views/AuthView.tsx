@@ -151,7 +151,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
       setPending(true);
       try {
         await onRegister({ name, email, cpf: username, birthDate, role, professorId: professorId || null, nickname, avatarUrl, avatarFile, phone }, password);
-        setSuccess('Cadastro realizado! Sua conta será analisada pelo administrador e ativada em breve.');
+        setSuccess('Cadastro realizado! Você tem 30 dias de acesso. Faça login para começar.');
         setMode('login');
         setPassword(''); setConfirmPassword(''); setName(''); setNickname(''); if (avatarPreview) URL.revokeObjectURL(avatarPreview); setAvatarFile(null); setAvatarPreview(''); setAvatarUrl(''); setEmail(''); setBirthDay(''); setBirthMonth(''); setBirthYear(''); setPhone(''); setUsername(''); setRole('member'); setProfessorId('');
       } catch (err) {
@@ -552,7 +552,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                 </>
               ) : (
                 <span>
-                  {mode === 'login' ? 'Entrar' : mode === 'register' ? 'Solicitar cadastro' : resetStep === 'identity' ? 'Validar identidade' : 'Redefinir senha'}
+                  {mode === 'login' ? 'Entrar' : mode === 'register' ? 'Criar conta' : resetStep === 'identity' ? 'Validar identidade' : 'Redefinir senha'}
                 </span>
               )}
             </button>
@@ -573,7 +573,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
             ) : (
               <span className="text-xs text-center">
                 {mode === 'register'
-                  ? 'Novos usuários iniciam como inativos, aguardando aprovação do administrador.'
+                  ? 'Novos usuários recebem 30 dias de acesso. Depois desse prazo, será necessário solicitar a liberação ao administrador.'
                   : resetStep === 'identity'
                   ? 'Informe o CPF e a data de nascimento corretos para validar sua identidade.'
                   : 'Crie uma nova senha para acessar sua conta.'}

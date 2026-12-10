@@ -17,7 +17,8 @@ import {
   CheckCircle2,
   Filter,
   ImagePlus,
-  GraduationCap
+  GraduationCap,
+  KeyRound
 } from 'lucide-react';
 
 type FilterStatus = 'all' | 'active' | 'pending' | 'inactive' | 'expired';
@@ -61,6 +62,7 @@ interface AdminUsersViewProps {
   onLoad: () => Promise<void>;
   onToggleActive: (accountId: string, isActive: boolean) => Promise<void>;
   onSetExpiration: (accountId: string, expiresAt: string | null, days?: number) => Promise<void>;
+  onReleaseAccess?: (accountId: string, days?: number) => Promise<void>;
   onCreateUser?: (input: { name: string; cpf: string; birthDate: string; email?: string; role?: 'member' | 'professor'; nickname: string; avatarUrl?: string; avatarFile?: File | null }, password: string) => Promise<void>;
   onUpdateUser?: (accountId: string, data: { name?: string; cpf?: string; birth_date?: string; email?: string; gender?: string; nickname?: string; avatar_url?: string }) => Promise<void>;
   onUpdatePassword?: (accountId: string, newPassword: string) => Promise<void>;
@@ -351,6 +353,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
   onLoad,
   onToggleActive,
   onSetExpiration,
+  onReleaseAccess,
   onCreateUser,
   onUpdateUser,
   onUpdatePassword,
@@ -563,6 +566,16 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                       </span>
                     )}
 
+                    {expired && onReleaseAccess && (
+                      <button
+                        onClick={() => onReleaseAccess(user.id)}
+                        className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25 flex items-center space-x-1 transition-colors"
+                        title="Liberar mais 30 dias de acesso"
+                      >
+                        <KeyRound className="w-3.5 h-3.5" /> <span>Liberar 30 dias</span>
+                      </button>
+                    )}
+
                     {onUpdateUser && (
                       <button onClick={() => setEditingUser(user)} className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-dark-850 border border-slate-600 text-slate-300 hover:bg-dark-800 flex items-center space-x-1 transition-colors">
                         <Pencil className="w-3.5 h-3.5" /> <span>Editar</span>
@@ -593,7 +606,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
       {/* INFO */}
       <div className="p-3 rounded-xl bg-dark-900 border border-slate-800 text-[11px] text-slate-400 flex items-start space-x-2">
         <Zap className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-        <span>Novos usuários criados pelo admin entram como <strong>ativos</strong>. Usuários com expiração vencida perdem o acesso automaticamente.</span>
+        <span>Novos usuários recebem <strong>30 dias de acesso</strong> automaticamente. Ao expirar, o acesso é bloqueado até que o administrador clique em <strong>Liberar 30 dias</strong> ou defina uma nova expiração.</span>
       </div>
 
       {/* ═══ MODALS ═══ */}

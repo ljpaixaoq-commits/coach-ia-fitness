@@ -48,11 +48,13 @@ import {
   deleteWorkouts,
   deleteWorkoutExercise,
   loginUser,
+  getAccountSession,
   registerUser,
   resetPasswordByCpf,
   listUsers,
   setUserActive,
   setUserExpiration,
+  releaseUserAccess as releaseUserAccessDb,
   ensureAdminAccount,
   validateResetIdentity,
   registerUserAdmin,
@@ -65,6 +67,7 @@ import {
   RegisterInput
 } from '../lib/db';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { isAccessExpired } from '../lib/access';
 import { UserAccount } from '../types';
 
 export type NavTab =
@@ -282,6 +285,73 @@ export function useAppStore() {
     localStorage.removeItem('coach_session_user');
   };
 
+  // Revalida a conta periodicamente para aplicar bloqueios/liberações do administrador.
+  useEffect(() => {
+    if (!currentUser) return;
+    let cancelled = false;
+
+    const validateSession = async () => {
+      try {
+        const account = await getAccountSession(currentUser.id);
+        if (cancelled) return;
+
+        if (!account) {
+          setCurrentUser(null);
+          localStorage.removeItem('coach_session_user');
+          setAuthError('Sessão não encontrada. Faça login novamente.');
+          return;
+        }
+        if (!account.is_active) {
+          setCurrentUser(null);
+          localStorage.removeItem('coach_session_user');
+          setAuthError('Seu acesso foi desativado. Entre em contato com o administrador.');
+          return;
+        }
+        if (isAccessExpired(account.access_expires_at)) {
+          setCurrentUser(null);
+          localStorage.removeItem('coach_session_user');
+          setAuthError('Seu acesso expirou. Entre em contato com o administrador para liberar novamente.');
+          return;
+        }
+
+        setCurrentUser(account);
+        localStorage.setItem('coach_session_user', JSON.stringify(account));
+      } catch (e) {
+        console.error('Falha ao validar sessão:', e);
+      }
+    };
+
+    validateSession();
+    const intervalId = window.setInterval(validateSession, 30 * 60 * 1000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') validateSession();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [currentUser?.id]);
+
+  // Bloqueia localmente assim que a data de expiração passa, mesmo com a aba aberta.
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const checkExpiration = () => {
+      if (isAccessExpired(currentUser.access_expires_at)) {
+        setCurrentUser(null);
+        localStorage.removeItem('coach_session_user');
+        setAuthError('Seu acesso expirou. Entre em contato com o administrador para liberar novamente.');
+      }
+    };
+
+    checkExpiration();
+    const intervalId = window.setInterval(checkExpiration, 60 * 1000);
+    return () => window.clearInterval(intervalId);
+  }, [currentUser?.id, currentUser?.access_expires_at]);
+
   const register = async (input: RegisterInput, password: string) => {
     setAuthBusy(true);
     setAuthError(null);
@@ -329,7 +399,7 @@ export function useAppStore() {
   const toggleUserActive = async (accountId: string, isActive: boolean) => {
     try {
       await setUserActive(accountId, isActive);
-      setAdminUsers(prev => prev.map(u => (u.id === accountId ? { ...u, is_active: isActive } : u)));
+      await loadAdminUsers();
     } catch (e: any) {
       setAuthError(e.message);
     }
@@ -338,6 +408,15 @@ export function useAppStore() {
   const updateUserExpiration = async (accountId: string, expiresAt: string | null, days?: number) => {
     try {
       await setUserExpiration(accountId, expiresAt, days);
+      await loadAdminUsers();
+    } catch (e: any) {
+      setAuthError(e.message);
+    }
+  };
+
+  const releaseUserAccess = async (accountId: string, days?: number) => {
+    try {
+      await releaseUserAccessDb(accountId, days);
       await loadAdminUsers();
     } catch (e: any) {
       setAuthError(e.message);
@@ -1448,6 +1527,7 @@ export function useAppStore() {
     loadAdminUsers,
     toggleUserActive,
     updateUserExpiration,
+    releaseUserAccess,
     validateReset,
     registerUserAsAdmin,
     updateUserProfile,
