@@ -810,6 +810,11 @@ export function syncMealItem(item: MealItem) {
   upsert('refeicao_itens', toMealItemColumns(item));
 }
 
+export async function deleteMeal(id: string) {
+  if (!isSupabaseConfigured()) return;
+  await remove('refeicoes', id);
+}
+
 // ── Water Sync ─────────────────────────────────────────────────
 export function syncWaterLog(log: WaterLog) {
   insert('registro_agua', toWaterLogColumns(log));
@@ -818,6 +823,11 @@ export function syncWaterLog(log: WaterLog) {
 // ── Supplement Sync ────────────────────────────────────────────
 export function syncSupplement(s: Supplement) {
   upsert('suplementos', toSupplementColumns(s));
+}
+
+export async function deleteSupplement(id: string) {
+  if (!isSupabaseConfigured()) return;
+  await remove('suplementos', id);
 }
 
 // ── Health Metric Sync ─────────────────────────────────────────

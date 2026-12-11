@@ -224,8 +224,14 @@ export function App() {
               professor={store.activeProfile}
               students={store.students}
               workouts={store.allWorkouts}
+              meals={store.allMeals}
+              supplements={store.allSupplements}
               onSaveWorkout={store.saveWorkoutForProfile}
               onDeleteWorkout={store.deleteWorkoutForProfile}
+              onSaveMeal={store.saveMealForProfile}
+              onDeleteMeal={store.deleteMealForProfile}
+              onSaveSupplement={store.saveSupplementForProfile}
+              onDeleteSupplement={store.deleteSupplementForProfile}
             />
           )}
 

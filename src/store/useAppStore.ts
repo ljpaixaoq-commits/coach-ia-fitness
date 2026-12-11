@@ -36,7 +36,9 @@ import {
   syncProfile,
   syncWaterLog,
   syncMeal,
+  deleteMeal,
   syncSupplement,
+  deleteSupplement,
   syncHealthMetric,
   syncInjury,
   syncPhoto,
@@ -1490,8 +1492,19 @@ export function useAppStore() {
     deleteWorkouts(toDelete.map(w => w.id));
   };
 
+  // Professor: a gestão é restrita aos alunos vinculados a ele
+  const ensureLinkedStudent = (profileId: string) => {
+    const isLinked = !!currentUser
+      && currentUser.role === 'professor'
+      && profiles.some(p => p.id === profileId && p.professor_id === currentUser.profile_id);
+    if (!isLinked) {
+      throw new Error('Você só pode gerenciar alunos vinculados a você.');
+    }
+  };
+
   // Professor: save a workout on behalf of a student
   const saveWorkoutForProfile = async (workout: Workout): Promise<void> => {
+    ensureLinkedStudent(workout.profile_id);
     const existing = workouts.find(w => w.id === workout.id);
     const nextIds = new Set((workout.exercises ?? []).map(e => e.id));
     const removed = (existing?.exercises ?? []).filter(e => !nextIds.has(e.id));
@@ -1509,8 +1522,46 @@ export function useAppStore() {
   };
 
   const deleteWorkoutForProfile = async (workoutId: string): Promise<void> => {
+    const target = workouts.find(w => w.id === workoutId);
+    if (!target) return;
+    ensureLinkedStudent(target.profile_id);
     setWorkouts(prev => prev.filter(w => w.id !== workoutId));
     await deleteWorkouts([workoutId]);
+  };
+
+  // Professor: manage a student's diet (meals) and supplements
+  const saveMealForProfile = async (meal: Meal): Promise<void> => {
+    ensureLinkedStudent(meal.profile_id);
+    setMeals(prev => {
+      const exists = prev.some(m => m.id === meal.id);
+      return exists ? prev.map(m => (m.id === meal.id ? meal : m)) : [meal, ...prev];
+    });
+    await syncMeal(meal);
+  };
+
+  const deleteMealForProfile = async (mealId: string): Promise<void> => {
+    const target = meals.find(m => m.id === mealId);
+    if (!target) return;
+    ensureLinkedStudent(target.profile_id);
+    setMeals(prev => prev.filter(m => m.id !== mealId));
+    await deleteMeal(mealId);
+  };
+
+  const saveSupplementForProfile = async (supp: Supplement): Promise<void> => {
+    ensureLinkedStudent(supp.profile_id);
+    setSupplements(prev => {
+      const exists = prev.some(s => s.id === supp.id);
+      return exists ? prev.map(s => (s.id === supp.id ? supp : s)) : [...prev, supp];
+    });
+    await syncSupplement(supp);
+  };
+
+  const deleteSupplementForProfile = async (suppId: string): Promise<void> => {
+    const target = supplements.find(s => s.id === suppId);
+    if (!target) return;
+    ensureLinkedStudent(target.profile_id);
+    setSupplements(prev => prev.filter(s => s.id !== suppId));
+    await deleteSupplement(suppId);
   };
 
   return {
@@ -1575,6 +1626,7 @@ export function useAppStore() {
     todayWaterTotal,
     addWater,
     supplements: userSupplements,
+    allSupplements: supplements,
     addSupplement,
     takeSupplementDose,
     healthMetrics: userHealthMetrics,
@@ -1597,6 +1649,10 @@ export function useAppStore() {
     students,
     saveWorkoutForProfile,
     deleteWorkoutForProfile,
+    saveMealForProfile,
+    deleteMealForProfile,
+    saveSupplementForProfile,
+    deleteSupplementForProfile,
     smartDailySummary
   };
 }

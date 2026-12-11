@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Profile, Workout, WorkoutCategory, WorkoutExercise } from '../types';
+import {
+  Profile,
+  Workout,
+  WorkoutCategory,
+  WorkoutExercise,
+  Meal,
+  MealType,
+  Supplement
+} from '../types';
 import {
   createExerciseFromOption,
   getExerciseMuscleGroups,
@@ -13,14 +21,18 @@ import {
   ChevronUp,
   Clock,
   Dumbbell,
+  Flame,
   GraduationCap,
   Loader2,
+  Package,
   Pencil,
+  Pill,
   Plus,
   Save,
   Search,
   Trash2,
   Users,
+  UtensilsCrossed,
   X
 } from 'lucide-react';
 
@@ -28,9 +40,17 @@ interface ProfessorViewProps {
   professor: Profile;
   students: Profile[];
   workouts: Workout[];
+  meals: Meal[];
+  supplements: Supplement[];
   onSaveWorkout: (workout: Workout) => Promise<void>;
   onDeleteWorkout: (workoutId: string) => Promise<void>;
+  onSaveMeal: (meal: Meal) => Promise<void>;
+  onDeleteMeal: (mealId: string) => Promise<void>;
+  onSaveSupplement: (supp: Supplement) => Promise<void>;
+  onDeleteSupplement: (suppId: string) => Promise<void>;
 }
+
+type ProfessorSection = 'workouts' | 'diet' | 'supplements';
 
 const WEEK_DAYS = [
   { id: 1, label: 'Seg' },
@@ -50,6 +70,20 @@ const DIFFICULTIES: { value: Workout['difficulty']; label: string }[] = [
   { value: 'avancado', label: 'Avançado' }
 ];
 
+const MEAL_TYPES: { value: MealType; label: string }[] = [
+  { value: 'breakfast', label: 'Café da Manhã' },
+  { value: 'lunch', label: 'Almoço' },
+  { value: 'dinner', label: 'Jantar' },
+  { value: 'snack', label: 'Lanche' },
+  { value: 'pre_workout', label: 'Pré-Treino' },
+  { value: 'post_workout', label: 'Pós-Treino' }
+];
+
+const MEAL_LABELS: Record<MealType, string> = MEAL_TYPES.reduce(
+  (acc, item) => ({ ...acc, [item.value]: item.label }),
+  {} as Record<MealType, string>
+);
+
 const inputClass = 'w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white text-sm focus:outline-none focus:border-blue-500 transition-colors';
 
 const cloneExercises = (exercises?: WorkoutExercise[]): WorkoutExercise[] =>
@@ -58,14 +92,24 @@ const cloneExercises = (exercises?: WorkoutExercise[]): WorkoutExercise[] =>
     sets_data: (ex.sets_data ?? []).map(set => ({ ...set }))
   }));
 
+const toDateInput = (iso: string): string => (iso ? iso.slice(0, 10) : new Date().toISOString().slice(0, 10));
+
 export const ProfessorView: React.FC<ProfessorViewProps> = ({
   professor,
   students,
   workouts,
+  meals,
+  supplements,
   onSaveWorkout,
-  onDeleteWorkout
+  onDeleteWorkout,
+  onSaveMeal,
+  onDeleteMeal,
+  onSaveSupplement,
+  onDeleteSupplement
 }) => {
   const [selectedId, setSelectedId] = useState<string | null>(students[0]?.id ?? null);
+  const [section, setSection] = useState<ProfessorSection>('workouts');
+
   const [builderOpen, setBuilderOpen] = useState(false);
   const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
 
@@ -82,6 +126,33 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  // Diet (meals) builder
+  const [mealModalOpen, setMealModalOpen] = useState(false);
+  const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
+  const [mealType, setMealType] = useState<MealType>('breakfast');
+  const [mealTitle, setMealTitle] = useState('');
+  const [mealDate, setMealDate] = useState(toDateInput(new Date().toISOString()));
+  const [calories, setCalories] = useState('');
+  const [protein, setProtein] = useState('');
+  const [carbs, setCarbs] = useState('');
+  const [fats, setFats] = useState('');
+  const [mealNotes, setMealNotes] = useState('');
+  const [mealSaving, setMealSaving] = useState(false);
+  const [mealError, setMealError] = useState('');
+
+  // Supplements builder
+  const [suppModalOpen, setSuppModalOpen] = useState(false);
+  const [editingSupplement, setEditingSupplement] = useState<Supplement | null>(null);
+  const [suppName, setSuppName] = useState('');
+  const [suppDosage, setSuppDosage] = useState('');
+  const [suppRecipe, setSuppRecipe] = useState('');
+  const [suppTime, setSuppTime] = useState('');
+  const [suppStock, setSuppStock] = useState('30');
+  const [suppIsCustom, setSuppIsCustom] = useState(false);
+  const [suppNotes, setSuppNotes] = useState('');
+  const [suppSaving, setSuppSaving] = useState(false);
+  const [suppError, setSuppError] = useState('');
+
   const muscleGroups = useMemo(() => getExerciseMuscleGroups(), []);
 
   useEffect(() => {
@@ -90,8 +161,30 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
     }
   }, [students, selectedId]);
 
+  useEffect(() => {
+    setBuilderOpen(false);
+    setMealModalOpen(false);
+    setSuppModalOpen(false);
+  }, [selectedId]);
+
   const selectedStudent = students.find(student => student.id === selectedId) ?? null;
   const studentWorkouts = workouts.filter(workout => workout.profile_id === selectedId);
+  const studentMeals = meals
+    .filter(meal => meal.profile_id === selectedId)
+    .sort((a, b) => b.consumed_at.localeCompare(a.consumed_at));
+  const studentSupplements = supplements.filter(supp => supp.profile_id === selectedId);
+
+  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStudentMeals = studentMeals.filter(meal => meal.consumed_at.startsWith(todayStr));
+  const dietTotals = todayStudentMeals.reduce(
+    (acc, meal) => ({
+      calories: acc.calories + meal.total_calories,
+      protein: acc.protein + meal.total_protein_g,
+      carbs: acc.carbs + meal.total_carbs_g,
+      fats: acc.fats + meal.total_fats_g
+    }),
+    { calories: 0, protein: 0, carbs: 0, fats: 0 }
+  );
 
   const exerciseResults = useMemo(
     () => searchExerciseOptions(exerciseQuery, muscleFilter || undefined).slice(0, 12),
@@ -242,8 +335,184 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
 
   const handleDelete = async (workout: Workout) => {
     if (!window.confirm(`Excluir o treino "${workout.title}" de ${selectedStudent?.name ?? 'aluno'}?`)) return;
-    await onDeleteWorkout(workout.id);
+    try {
+      await onDeleteWorkout(workout.id);
+    } catch (err: any) {
+      window.alert(err?.message || 'Não foi possível excluir o treino.');
+    }
   };
+
+  // ── Diet handlers ─────────────────────────────────────────────
+  const resetMealForm = () => {
+    setEditingMeal(null);
+    setMealType('breakfast');
+    setMealTitle('');
+    setMealDate(toDateInput(new Date().toISOString()));
+    setCalories('');
+    setProtein('');
+    setCarbs('');
+    setFats('');
+    setMealNotes('');
+    setMealError('');
+  };
+
+  const openCreateMeal = () => {
+    resetMealForm();
+    setMealModalOpen(true);
+  };
+
+  const openEditMeal = (meal: Meal) => {
+    setEditingMeal(meal);
+    setMealType(meal.meal_type);
+    setMealTitle(meal.title);
+    setMealDate(toDateInput(meal.consumed_at));
+    setCalories(String(meal.total_calories));
+    setProtein(String(meal.total_protein_g));
+    setCarbs(String(meal.total_carbs_g));
+    setFats(String(meal.total_fats_g));
+    setMealNotes(meal.notes ?? '');
+    setMealError('');
+    setMealModalOpen(true);
+  };
+
+  const handleSaveMeal = async () => {
+    setMealError('');
+    if (!selectedId) {
+      setMealError('Selecione um aluno.');
+      return;
+    }
+    if (!mealTitle.trim()) {
+      setMealError('Informe o nome da refeição.');
+      return;
+    }
+    const kcal = Number(calories);
+    if (!kcal || kcal <= 0) {
+      setMealError('Informe um valor de calorias válido.');
+      return;
+    }
+
+    const date = mealDate || todayStr;
+    const payload: Meal = {
+      id: editingMeal?.id ?? `meal-prof-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      profile_id: selectedId,
+      meal_type: mealType,
+      title: mealTitle.trim(),
+      consumed_at: `${date}T12:00:00.000Z`,
+      total_calories: Math.round(kcal),
+      total_protein_g: Number(protein) || 0,
+      total_carbs_g: Number(carbs) || 0,
+      total_fats_g: Number(fats) || 0,
+      notes: mealNotes.trim() || undefined
+    };
+
+    setMealSaving(true);
+    try {
+      await onSaveMeal(payload);
+      setMealModalOpen(false);
+    } catch (err: any) {
+      setMealError(err?.message || 'Não foi possível salvar a refeição.');
+    } finally {
+      setMealSaving(false);
+    }
+  };
+
+  const handleDeleteMeal = async (meal: Meal) => {
+    if (!window.confirm(`Excluir a refeição "${meal.title}" de ${selectedStudent?.name ?? 'aluno'}?`)) return;
+    try {
+      await onDeleteMeal(meal.id);
+    } catch (err: any) {
+      window.alert(err?.message || 'Não foi possível excluir a refeição.');
+    }
+  };
+
+  // ── Supplement handlers ───────────────────────────────────────
+  const resetSuppForm = () => {
+    setEditingSupplement(null);
+    setSuppName('');
+    setSuppDosage('');
+    setSuppRecipe('');
+    setSuppTime('');
+    setSuppStock('30');
+    setSuppIsCustom(false);
+    setSuppNotes('');
+    setSuppError('');
+  };
+
+  const openCreateSupplement = () => {
+    resetSuppForm();
+    setSuppModalOpen(true);
+  };
+
+  const openEditSupplement = (supp: Supplement) => {
+    setEditingSupplement(supp);
+    setSuppName(supp.name);
+    setSuppDosage(supp.dosage);
+    setSuppRecipe(supp.recipe_formula ?? '');
+    setSuppTime(supp.recommended_time);
+    setSuppStock(String(supp.current_stock_doses));
+    setSuppIsCustom(supp.is_custom_blend);
+    setSuppNotes(supp.notes ?? '');
+    setSuppError('');
+    setSuppModalOpen(true);
+  };
+
+  const handleSaveSupplement = async () => {
+    setSuppError('');
+    if (!selectedId) {
+      setSuppError('Selecione um aluno.');
+      return;
+    }
+    if (!suppName.trim()) {
+      setSuppError('Informe o nome do suplemento.');
+      return;
+    }
+    if (!suppDosage.trim()) {
+      setSuppError('Informe a dosagem recomendada.');
+      return;
+    }
+
+    const payload: Supplement = {
+      id: editingSupplement?.id ?? `supp-prof-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      profile_id: selectedId,
+      name: suppName.trim(),
+      is_custom_blend: suppIsCustom,
+      dosage: suppDosage.trim(),
+      recipe_formula: suppRecipe.trim() || undefined,
+      recommended_time: suppTime.trim() || 'Horário habitual',
+      current_stock_doses: Math.max(0, Number(suppStock) || 0),
+      min_stock_alert: editingSupplement?.min_stock_alert ?? 7,
+      unit: editingSupplement?.unit || 'doses',
+      notes: suppNotes.trim() || undefined,
+      is_active: true
+    };
+
+    setSuppSaving(true);
+    try {
+      await onSaveSupplement(payload);
+      setSuppModalOpen(false);
+    } catch (err: any) {
+      setSuppError(err?.message || 'Não foi possível salvar o suplemento.');
+    } finally {
+      setSuppSaving(false);
+    }
+  };
+
+  const handleDeleteSupplement = async (supp: Supplement) => {
+    if (!window.confirm(`Excluir o suplemento "${supp.name}" de ${selectedStudent?.name ?? 'aluno'}?`)) return;
+    try {
+      await onDeleteSupplement(supp.id);
+    } catch (err: any) {
+      window.alert(err?.message || 'Não foi possível excluir o suplemento.');
+    }
+  };
+
+  const headerActions: Record<ProfessorSection, { label: string; onClick: () => void; icon: React.ReactNode }> = {
+    workouts: { label: 'Novo Treino', onClick: openCreate, icon: <Dumbbell className="w-4 h-4" /> },
+    diet: { label: 'Nova Refeição', onClick: openCreateMeal, icon: <UtensilsCrossed className="w-4 h-4" /> },
+    supplements: { label: 'Novo Suplemento', onClick: openCreateSupplement, icon: <Pill className="w-4 h-4" /> }
+  };
+
+  const currentAction = headerActions[section];
 
   return (
     <div className="space-y-6 pb-16">
@@ -254,16 +523,16 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
             <span>Meus Alunos</span>
           </h2>
           <p className="text-xs text-slate-400">
-            Monte e gerencie treinos para os alunos vinculados a você, {professor.nickname || professor.name}.
+            Monte treinos, insira a dieta e os suplementos dos alunos vinculados a você, {professor.nickname || professor.name}.
           </p>
         </div>
         <button
-          onClick={openCreate}
+          onClick={currentAction.onClick}
           disabled={!selectedStudent}
           className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center space-x-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <Plus className="w-4 h-4" />
-          <span>Novo Treino</span>
+          {currentAction.icon}
+          <span>{currentAction.label}</span>
         </button>
       </div>
 
@@ -273,7 +542,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
           <h3 className="text-base font-bold text-white">Nenhum aluno vinculado</h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
             O aluno precisa selecionar você como professor no cadastro ou em <span className="text-emerald-400 font-semibold">Perfil &gt; Professor</span>.
-            Após o vínculo, ele aparecerá aqui para montagem de treinos.
+            Após o vínculo, ele aparecerá aqui para montagem de treinos, dieta e suplementos.
           </p>
         </div>
       ) : (
@@ -319,79 +588,269 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
                 <div>
                   <h3 className="text-base font-bold text-white">{selectedStudent.nickname || selectedStudent.name}</h3>
                   <p className="text-xs text-slate-400">
-                    {studentWorkouts.length === 0
-                      ? 'Nenhum treino montado ainda.'
-                      : `${studentWorkouts.length} treino(s) montado(s) para este aluno.`}
+                    {studentWorkouts.length} treino(s) • {studentMeals.length} refeição(ões) • {studentSupplements.length} suplemento(s)
                   </p>
                 </div>
                 <Dumbbell className="w-5 h-5 text-emerald-400" />
               </div>
             )}
 
-            {studentWorkouts.length === 0 ? (
-              <div className="glass-card rounded-2xl p-8 border border-slate-800 text-center space-y-2">
-                <Dumbbell className="w-8 h-8 text-slate-500 mx-auto" />
-                <h3 className="text-sm font-bold text-white">Sem treinos</h3>
-                <p className="text-xs text-slate-400">
-                  Clique em <span className="text-emerald-400 font-semibold">Novo Treino</span> para montar a ficha.
-                </p>
-              </div>
-            ) : (
-              studentWorkouts.map(workout => (
-                <div key={workout.id} className="glass-card rounded-2xl p-4 border border-slate-800 space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-sm font-bold text-white">{workout.title}</h3>
-                      {workout.subtitle && <p className="text-xs text-slate-400">{workout.subtitle}</p>}
-                      <div className="flex flex-wrap items-center gap-1.5 mt-2 text-[11px]">
-                        <span className="px-2 py-0.5 rounded-lg bg-blue-500/10 border border-blue-500/30 text-blue-300 font-semibold">
-                          {workout.category}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-lg bg-dark-850 border border-slate-700 text-slate-300 font-semibold capitalize">
-                          {DIFFICULTIES.find(d => d.value === workout.difficulty)?.label ?? workout.difficulty}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-lg bg-dark-850 border border-slate-700 text-slate-300 font-semibold flex items-center space-x-1">
-                          <Clock className="w-3 h-3" />
-                          <span>{workout.estimated_duration_min} min</span>
-                        </span>
-                        <span className="px-2 py-0.5 rounded-lg bg-dark-850 border border-slate-700 text-slate-300 font-semibold flex items-center space-x-1">
-                          <CalendarDays className="w-3 h-3" />
-                          <span>
-                            {(workout.day_of_week ?? []).map(d => WEEK_DAYS.find(w => w.id === d)?.label).filter(Boolean).join(', ') || 'Livre'}
-                          </span>
-                        </span>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                onClick={() => setSection('workouts')}
+                className={`flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition-colors ${
+                  section === 'workouts'
+                    ? 'bg-emerald-600/15 border-emerald-500/40 text-emerald-200'
+                    : 'bg-dark-850 border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Dumbbell className="w-4 h-4" />
+                <span>Treinos</span>
+              </button>
+              <button
+                onClick={() => setSection('diet')}
+                className={`flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition-colors ${
+                  section === 'diet'
+                    ? 'bg-emerald-600/15 border-emerald-500/40 text-emerald-200'
+                    : 'bg-dark-850 border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <UtensilsCrossed className="w-4 h-4" />
+                <span>Dieta</span>
+              </button>
+              <button
+                onClick={() => setSection('supplements')}
+                className={`flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition-colors ${
+                  section === 'supplements'
+                    ? 'bg-emerald-600/15 border-emerald-500/40 text-emerald-200'
+                    : 'bg-dark-850 border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Pill className="w-4 h-4" />
+                <span>Suplementos</span>
+              </button>
+            </div>
+
+            {section === 'workouts' && (
+              <>
+                {studentWorkouts.length === 0 ? (
+                  <div className="glass-card rounded-2xl p-8 border border-slate-800 text-center space-y-2">
+                    <Dumbbell className="w-8 h-8 text-slate-500 mx-auto" />
+                    <h3 className="text-sm font-bold text-white">Sem treinos</h3>
+                    <p className="text-xs text-slate-400">
+                      Clique em <span className="text-emerald-400 font-semibold">Novo Treino</span> para montar a ficha.
+                    </p>
+                  </div>
+                ) : (
+                  studentWorkouts.map(workout => (
+                    <div key={workout.id} className="glass-card rounded-2xl p-4 border border-slate-800 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h3 className="text-sm font-bold text-white">{workout.title}</h3>
+                          {workout.subtitle && <p className="text-xs text-slate-400">{workout.subtitle}</p>}
+                          <div className="flex flex-wrap items-center gap-1.5 mt-2 text-[11px]">
+                            <span className="px-2 py-0.5 rounded-lg bg-blue-500/10 border border-blue-500/30 text-blue-300 font-semibold">
+                              {workout.category}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-lg bg-dark-850 border border-slate-700 text-slate-300 font-semibold capitalize">
+                              {DIFFICULTIES.find(d => d.value === workout.difficulty)?.label ?? workout.difficulty}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-lg bg-dark-850 border border-slate-700 text-slate-300 font-semibold flex items-center space-x-1">
+                              <Clock className="w-3 h-3" />
+                              <span>{workout.estimated_duration_min} min</span>
+                            </span>
+                            <span className="px-2 py-0.5 rounded-lg bg-dark-850 border border-slate-700 text-slate-300 font-semibold flex items-center space-x-1">
+                              <CalendarDays className="w-3 h-3" />
+                              <span>
+                                {(workout.day_of_week ?? []).map(d => WEEK_DAYS.find(w => w.id === d)?.label).filter(Boolean).join(', ') || 'Livre'}
+                              </span>
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center space-x-1.5 shrink-0">
+                          <button
+                            onClick={() => openEdit(workout)}
+                            className="p-2 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-300 hover:bg-blue-600/25 transition-colors"
+                            title="Editar treino"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(workout)}
+                            className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 transition-colors"
+                            title="Excluir treino"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {(workout.exercises ?? []).map(ex => (
+                          <div key={ex.id} className="p-2.5 rounded-xl bg-dark-850 border border-slate-800 text-xs">
+                            <p className="font-bold text-white">{ex.name}</p>
+                            <p className="text-[11px] text-slate-500">
+                              {ex.muscle_group} • {ex.exercise_type === 'cardio' ? `${ex.duration_minutes ?? ex.reps_target} min` : `${ex.sets}x ${ex.reps_target}`}
+                            </p>
+                          </div>
+                        ))}
                       </div>
                     </div>
-                    <div className="flex items-center space-x-1.5 shrink-0">
-                      <button
-                        onClick={() => openEdit(workout)}
-                        className="p-2 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-300 hover:bg-blue-600/25 transition-colors"
-                        title="Editar treino"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(workout)}
-                        className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 transition-colors"
-                        title="Excluir treino"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
+                  ))
+                )}
+              </>
+            )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {(workout.exercises ?? []).map(ex => (
-                      <div key={ex.id} className="p-2.5 rounded-xl bg-dark-850 border border-slate-800 text-xs">
-                        <p className="font-bold text-white">{ex.name}</p>
-                        <p className="text-[11px] text-slate-500">
-                          {ex.muscle_group} • {ex.exercise_type === 'cardio' ? `${ex.duration_minutes ?? ex.reps_target} min` : `${ex.sets}x ${ex.reps_target}`}
+            {section === 'diet' && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                  <div className="glass-card rounded-2xl p-3 border border-slate-800">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>Calorias</span>
+                      <Flame className="w-3.5 h-3.5 text-amber-400" />
+                    </div>
+                    <div className="text-lg font-extrabold text-white">{Math.round(dietTotals.calories)}</div>
+                    <div className="text-[10px] text-slate-500">Meta: {selectedStudent?.daily_calorie_target ?? 0} kcal</div>
+                  </div>
+                  <div className="glass-card rounded-2xl p-3 border border-slate-800">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>Proteínas</span>
+                      <Flame className="w-3.5 h-3.5 text-blue-400" />
+                    </div>
+                    <div className="text-lg font-extrabold text-blue-400">{Math.round(dietTotals.protein)}g</div>
+                    <div className="text-[10px] text-slate-500">Meta: {selectedStudent?.daily_protein_target_g ?? 0}g</div>
+                  </div>
+                  <div className="glass-card rounded-2xl p-3 border border-slate-800">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>Carboidratos</span>
+                      <Flame className="w-3.5 h-3.5 text-emerald-400" />
+                    </div>
+                    <div className="text-lg font-extrabold text-emerald-400">{Math.round(dietTotals.carbs)}g</div>
+                    <div className="text-[10px] text-slate-500">Meta: {selectedStudent?.daily_carb_target_g ?? 0}g</div>
+                  </div>
+                  <div className="glass-card rounded-2xl p-3 border border-slate-800">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>Gorduras</span>
+                      <Flame className="w-3.5 h-3.5 text-purple-400" />
+                    </div>
+                    <div className="text-lg font-extrabold text-purple-400">{Math.round(dietTotals.fats)}g</div>
+                    <div className="text-[10px] text-slate-500">Meta: {selectedStudent?.daily_fat_target_g ?? 0}g</div>
+                  </div>
+                </div>
+
+                {studentMeals.length === 0 ? (
+                  <div className="glass-card rounded-2xl p-8 border border-slate-800 text-center space-y-2">
+                    <UtensilsCrossed className="w-8 h-8 text-slate-500 mx-auto" />
+                    <h3 className="text-sm font-bold text-white">Nenhuma refeição cadastrada</h3>
+                    <p className="text-xs text-slate-400">
+                      Clique em <span className="text-emerald-400 font-semibold">Nova Refeição</span> para inserir a dieta do aluno.
+                    </p>
+                  </div>
+                ) : (
+                  studentMeals.map(meal => (
+                    <div key={meal.id} className="glass-card rounded-2xl p-4 border border-slate-800 space-y-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-dark-800 text-slate-400">
+                            {MEAL_LABELS[meal.meal_type] ?? meal.meal_type}
+                          </span>
+                          <h3 className="text-sm font-bold text-white mt-1">{meal.title}</h3>
+                          <p className="text-[11px] text-slate-500 flex items-center space-x-1 mt-0.5">
+                            <CalendarDays className="w-3 h-3" />
+                            <span>{new Date(meal.consumed_at).toLocaleDateString('pt-BR')}</span>
+                          </p>
+                        </div>
+                        <div className="flex items-center space-x-1.5 shrink-0">
+                          <button
+                            onClick={() => openEditMeal(meal)}
+                            className="p-2 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-300 hover:bg-blue-600/25 transition-colors"
+                            title="Editar refeição"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteMeal(meal)}
+                            className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 transition-colors"
+                            title="Excluir refeição"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-3 text-[11px] text-slate-400 pt-2 border-t border-slate-800/80">
+                        <span className="text-amber-400 font-bold">{meal.total_calories} kcal</span>
+                        <span>Proteína: <strong className="text-blue-400">{meal.total_protein_g}g</strong></span>
+                        <span>Carboidratos: <strong className="text-emerald-400">{meal.total_carbs_g}g</strong></span>
+                        <span>Gorduras: <strong className="text-purple-400">{meal.total_fats_g}g</strong></span>
+                      </div>
+                      {meal.notes && <p className="text-[11px] text-slate-400 italic">{meal.notes}</p>}
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {section === 'supplements' && (
+              <div className="space-y-3">
+                {studentSupplements.length === 0 ? (
+                  <div className="glass-card rounded-2xl p-8 border border-slate-800 text-center space-y-2">
+                    <Pill className="w-8 h-8 text-slate-500 mx-auto" />
+                    <h3 className="text-sm font-bold text-white">Nenhum suplemento cadastrado</h3>
+                    <p className="text-xs text-slate-400">
+                      Clique em <span className="text-emerald-400 font-semibold">Novo Suplemento</span> para indicar os suplementos do aluno.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {studentSupplements.map(supp => (
+                      <div key={supp.id} className="glass-card rounded-2xl p-4 border border-slate-800 space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center space-x-1.5">
+                              <h3 className="text-sm font-bold text-white truncate">{supp.name}</h3>
+                              {supp.is_custom_blend && (
+                                <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                                  Exclusivo
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-amber-300 font-semibold">{supp.dosage}</p>
+                          </div>
+                          <div className="flex items-center space-x-1.5 shrink-0">
+                            <button
+                              onClick={() => openEditSupplement(supp)}
+                              className="p-2 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-300 hover:bg-blue-600/25 transition-colors"
+                              title="Editar suplemento"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteSupplement(supp)}
+                              className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 transition-colors"
+                              title="Excluir suplemento"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-slate-400 flex items-center space-x-1">
+                          <Clock className="w-3 h-3" />
+                          <span>{supp.recommended_time}</span>
                         </p>
+                        {supp.recipe_formula && (
+                          <p className="text-[11px] text-slate-400 italic">{supp.recipe_formula}</p>
+                        )}
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-800/80">
+                          <span className="text-[11px] text-slate-400 flex items-center space-x-1">
+                            <Package className="w-3 h-3" />
+                            <span>Estoque: <strong className="text-white">{supp.current_stock_doses} {supp.unit}</strong></span>
+                          </span>
+                        </div>
                       </div>
                     ))}
                   </div>
-                </div>
-              ))
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -629,6 +1088,259 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
                 >
                   {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                   <span>Salvar Treino</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {mealModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-dark-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full max-h-[92vh] overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-white">{editingMeal ? 'Editar Refeição' : 'Inserir Refeição'}</h3>
+                <p className="text-xs text-slate-400">Aluno: {selectedStudent?.nickname || selectedStudent?.name || '—'}</p>
+              </div>
+              <button onClick={() => setMealModalOpen(false)} className="text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {mealError && (
+              <div className="flex items-start space-x-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{mealError}</span>
+              </div>
+            )}
+
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-slate-400 block mb-1">Tipo de Refeição</label>
+                  <select
+                    value={mealType}
+                    onChange={(e) => setMealType(e.target.value as MealType)}
+                    className={inputClass}
+                  >
+                    {MEAL_TYPES.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Data</label>
+                  <input
+                    type="date"
+                    value={mealDate}
+                    onChange={(e) => setMealDate(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-slate-400 block mb-1">Título da Refeição*</label>
+                <input
+                  type="text"
+                  value={mealTitle}
+                  onChange={(e) => setMealTitle(e.target.value)}
+                  placeholder="Ex: Frango com Batata Doce"
+                  className={inputClass}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-slate-400 block mb-1">Calorias (kcal)*</label>
+                  <input
+                    type="number"
+                    value={calories}
+                    onChange={(e) => setCalories(e.target.value)}
+                    placeholder="Ex: 500"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Proteínas (g)</label>
+                  <input
+                    type="number"
+                    value={protein}
+                    onChange={(e) => setProtein(e.target.value)}
+                    placeholder="Ex: 40"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Carboidratos (g)</label>
+                  <input
+                    type="number"
+                    value={carbs}
+                    onChange={(e) => setCarbs(e.target.value)}
+                    placeholder="Ex: 50"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Gorduras (g)</label>
+                  <input
+                    type="number"
+                    value={fats}
+                    onChange={(e) => setFats(e.target.value)}
+                    placeholder="Ex: 12"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-slate-400 block mb-1">Anotações (opcional)</label>
+                <textarea
+                  value={mealNotes}
+                  onChange={(e) => setMealNotes(e.target.value)}
+                  rows={2}
+                  placeholder="Ex: Substituir arroz por quinoa"
+                  className={inputClass}
+                />
+              </div>
+
+              <div className="pt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMealModalOpen(false)}
+                  className="flex-1 py-2.5 rounded-xl bg-dark-800 text-slate-300 font-bold"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveMeal}
+                  disabled={mealSaving}
+                  className="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-500 flex items-center justify-center space-x-2 disabled:opacity-60"
+                >
+                  {mealSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  <span>Salvar</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {suppModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-dark-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full max-h-[92vh] overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-white">{editingSupplement ? 'Editar Suplemento' : 'Inserir Suplemento'}</h3>
+                <p className="text-xs text-slate-400">Aluno: {selectedStudent?.nickname || selectedStudent?.name || '—'}</p>
+              </div>
+              <button onClick={() => setSuppModalOpen(false)} className="text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {suppError && (
+              <div className="flex items-start space-x-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{suppError}</span>
+              </div>
+            )}
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="text-slate-400 block mb-1">Nome do Suplemento*</label>
+                <input
+                  type="text"
+                  value={suppName}
+                  onChange={(e) => setSuppName(e.target.value)}
+                  placeholder="Ex: Vitamina D3 ou Fórmula Personalizada"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className="text-slate-400 block mb-1">Dosagem Diária*</label>
+                <input
+                  type="text"
+                  value={suppDosage}
+                  onChange={(e) => setSuppDosage(e.target.value)}
+                  placeholder="Ex: 1 cápsula ou 1 scoop (15g)"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className="text-slate-400 block mb-1">Receita / Composição (se manipulado)</label>
+                <textarea
+                  value={suppRecipe}
+                  onChange={(e) => setSuppRecipe(e.target.value)}
+                  placeholder="Ex: Creatina 5g + Beta-Alanina 3g..."
+                  rows={2}
+                  className={inputClass}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-slate-400 block mb-1">Horário de Ingestão</label>
+                  <input
+                    type="text"
+                    value={suppTime}
+                    onChange={(e) => setSuppTime(e.target.value)}
+                    placeholder="Ex: Pela manhã"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Estoque (doses)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={suppStock}
+                    onChange={(e) => setSuppStock(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-slate-400 block mb-1">Anotações (opcional)</label>
+                <textarea
+                  value={suppNotes}
+                  onChange={(e) => setSuppNotes(e.target.value)}
+                  rows={2}
+                  placeholder="Ex: Tomar com água após o café da manhã"
+                  className={inputClass}
+                />
+              </div>
+
+              <div className="flex items-center space-x-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="suppIsCustom"
+                  checked={suppIsCustom}
+                  onChange={(e) => setSuppIsCustom(e.target.checked)}
+                  className="rounded text-amber-500 bg-dark-800"
+                />
+                <label htmlFor="suppIsCustom" className="text-slate-300">É a Mistura Personalizada exclusiva?</label>
+              </div>
+
+              <div className="pt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSuppModalOpen(false)}
+                  className="flex-1 py-2.5 rounded-xl bg-dark-800 text-slate-300 font-bold"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveSupplement}
+                  disabled={suppSaving}
+                  className="flex-1 py-2.5 rounded-xl bg-amber-600 text-white font-bold hover:bg-amber-500 flex items-center justify-center space-x-2 disabled:opacity-60"
+                >
+                  {suppSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  <span>Salvar</span>
                 </button>
               </div>
             </div>
