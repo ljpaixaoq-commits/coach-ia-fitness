@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { UserWithProfile, uploadAvatar, deleteAvatar } from '../lib/db';
+import { formatPhone } from '../lib/auth';
 import {
   ShieldCheck,
   UserPlus,
@@ -63,20 +64,21 @@ interface AdminUsersViewProps {
   onToggleActive: (accountId: string, isActive: boolean) => Promise<void>;
   onSetExpiration: (accountId: string, expiresAt: string | null, days?: number) => Promise<void>;
   onReleaseAccess?: (accountId: string, days?: number) => Promise<void>;
-  onCreateUser?: (input: { name: string; cpf: string; birthDate: string; email?: string; role?: 'member' | 'professor'; nickname: string; avatarUrl?: string; avatarFile?: File | null }, password: string) => Promise<void>;
-  onUpdateUser?: (accountId: string, data: { name?: string; cpf?: string; birth_date?: string; email?: string; gender?: string; nickname?: string; avatar_url?: string }) => Promise<void>;
+  onCreateUser?: (input: { name: string; cpf: string; birthDate: string; email?: string; role?: 'member' | 'professor'; nickname: string; avatarUrl?: string; avatarFile?: File | null; phone?: string }, password: string) => Promise<void>;
+  onUpdateUser?: (accountId: string, data: { name?: string; cpf?: string; birth_date?: string; email?: string; gender?: string; nickname?: string; avatar_url?: string; phone?: string; role?: 'member' | 'professor' | 'admin' }) => Promise<void>;
   onUpdatePassword?: (accountId: string, newPassword: string) => Promise<void>;
   error: string | null;
 }
 
 const EditUserModal: React.FC<{
   user: UserWithProfile;
-  onSave: (data: { name?: string; cpf?: string; birth_date?: string; email?: string; nickname?: string; avatar_url?: string }) => Promise<void>;
+  onSave: (data: { name?: string; cpf?: string; birth_date?: string; email?: string; nickname?: string; avatar_url?: string; phone?: string; role?: 'member' | 'professor' | 'admin' }) => Promise<void>;
   onSavePassword?: (newPassword: string) => Promise<void>;
   onClose: () => void;
 }> = ({ user, onSave, onSavePassword, onClose }) => {
   const [name, setName] = useState(user.profile?.name || '');
   const [nickname, setNickname] = useState(user.profile?.nickname || '');
+  const [role, setRole] = useState<'member' | 'professor' | 'admin'>(user.role);
   const [avatarUrl, setAvatarUrl] = useState(user.profile?.avatar_url || '');
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState('');
@@ -87,6 +89,7 @@ const EditUserModal: React.FC<{
   const [birthMonth, setBirthMonth] = useState(user.profile?.birth_date?.split('-')[1] || '');
   const [birthYear, setBirthYear] = useState(user.profile?.birth_date?.split('-')[0] || '');
   const [email, setEmail] = useState(user.profile?.email || '');
+  const [phone, setPhone] = useState(user.profile?.phone || '');
   const [newPassword, setNewPassword] = useState('');
   const [showPasswordField, setShowPasswordField] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -144,7 +147,7 @@ const EditUserModal: React.FC<{
         finalAvatarUrl = avatarUrl || undefined;
       }
 
-      await onSave({ name: name.trim(), nickname: nickname.trim(), avatar_url: finalAvatarUrl, cpf: digits, birth_date: birthDate, email: email || undefined });
+      await onSave({ name: name.trim(), nickname: nickname.trim(), role, avatar_url: finalAvatarUrl, cpf: digits, birth_date: birthDate, email: email || undefined, phone: phone || undefined });
       await deleteAvatar(oldAvatarToDelete);
       setSuccess('Dados atualizados com sucesso!');
       setTimeout(() => onClose(), 1000);
@@ -177,6 +180,14 @@ const EditUserModal: React.FC<{
         {error && <div className="flex items-start space-x-2 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs"><AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" /><span>{error}</span></div>}
         {success && <div className="flex items-start space-x-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs"><CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" /><span>{success}</span></div>}
         <div className="space-y-3">
+          <div>
+            <div className="mb-1 text-xs text-slate-400">Perfil do usuário</div>
+            <div className="grid grid-cols-3 gap-2">
+              <button type="button" onClick={() => setRole('member')} className={`py-2 rounded-xl border text-xs font-bold ${role === 'member' ? 'bg-blue-600/20 border-blue-500 text-blue-200' : 'bg-dark-850 border-slate-700 text-slate-400'}`}>Aluno</button>
+              <button type="button" onClick={() => setRole('professor')} className={`py-2 rounded-xl border text-xs font-bold ${role === 'professor' ? 'bg-emerald-600/20 border-emerald-500 text-emerald-200' : 'bg-dark-850 border-slate-700 text-slate-400'}`}>Professor</button>
+              <button type="button" onClick={() => setRole('admin')} className={`py-2 rounded-xl border text-xs font-bold ${role === 'admin' ? 'bg-amber-600/20 border-amber-500 text-amber-200' : 'bg-dark-850 border-slate-700 text-slate-400'}`}>Admin</button>
+            </div>
+          </div>
           <input className={inputClass} type="text" placeholder="Nome" value={name} onChange={(e) => setName(e.target.value)} />
           <input className={inputClass} type="text" placeholder="Apelido" value={nickname} onChange={(e) => setNickname(e.target.value)} />
           <div>
@@ -200,6 +211,7 @@ const EditUserModal: React.FC<{
           <input className={inputClass} type="text" placeholder="CPF" value={cpf} onChange={(e) => setCpf(fmtCPF(e.target.value))} />
           <BirthDateFields day={birthDay} month={birthMonth} year={birthYear} onDayChange={setBirthDay} onMonthChange={setBirthMonth} onYearChange={setBirthYear} />
           <input className={inputClass} type="email" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className={inputClass} type="tel" placeholder="Telefone (opcional)" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} />
         </div>
         <button onClick={handleSave} disabled={saving} className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold flex items-center justify-center space-x-2 disabled:opacity-60">
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckSquare className="w-4 h-4" />}
@@ -228,7 +240,7 @@ const EditUserModal: React.FC<{
 };
 
 const CreateUserModal: React.FC<{
-  onSave: (input: { name: string; cpf: string; birthDate: string; email?: string; role?: 'member' | 'professor'; nickname: string; avatarUrl?: string; avatarFile?: File | null }, password: string) => Promise<void>;
+  onSave: (input: { name: string; cpf: string; birthDate: string; email?: string; role?: 'member' | 'professor'; nickname: string; avatarUrl?: string; avatarFile?: File | null; phone?: string }, password: string) => Promise<void>;
   onClose: () => void;
 }> = ({ onSave, onClose }) => {
   const [name, setName] = useState('');
@@ -243,6 +255,7 @@ const CreateUserModal: React.FC<{
   const [birthMonth, setBirthMonth] = useState('');
   const [birthYear, setBirthYear] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [saving, setSaving] = useState(false);
@@ -287,7 +300,7 @@ const CreateUserModal: React.FC<{
     if (password !== confirmPassword) { setError('As senhas não coincidem.'); return; }
     setSaving(true);
     try {
-      await onSave({ name: name.trim(), nickname: nickname.trim(), role, avatarUrl: avatarUrl || undefined, avatarFile, cpf: digits, birthDate, email: email || undefined }, password);
+      await onSave({ name: name.trim(), nickname: nickname.trim(), role, avatarUrl: avatarUrl || undefined, avatarFile, cpf: digits, birthDate, email: email || undefined, phone: phone || undefined }, password);
       setSuccess('Usuário criado com sucesso!');
       setTimeout(() => onClose(), 1200);
     } catch (e: any) { setError(e.message); } finally { setSaving(false); }
@@ -333,6 +346,7 @@ const CreateUserModal: React.FC<{
           <input className={inputClass} type="text" placeholder="CPF (somente números)" value={cpf} onChange={(e) => setCpf(fmtCPF(e.target.value))} />
           <BirthDateFields day={birthDay} month={birthMonth} year={birthYear} onDayChange={setBirthDay} onMonthChange={setBirthMonth} onYearChange={setBirthYear} />
           <input className={inputClass} type="email" placeholder="E-mail (opcional)" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className={inputClass} type="tel" placeholder="Telefone (opcional)" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} />
           <input className={inputClass} type="password" placeholder="Senha (min. 4)" value={password} onChange={(e) => setPassword(e.target.value)} />
           <input className={inputClass} type="password" placeholder="Confirmar senha" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
         </div>
@@ -397,7 +411,9 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
       const q = searchQuery.toLowerCase().trim();
       result = result.filter(u =>
         (u.profile?.name?.toLowerCase().includes(q)) ||
+        (u.profile?.nickname?.toLowerCase().includes(q)) ||
         (u.profile?.cpf?.includes(q)) ||
+        (u.profile?.phone?.includes(q)) ||
         (u.username.includes(q))
       );
     }
@@ -473,7 +489,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Buscar por nome ou CPF..."
+          placeholder="Buscar por nome, CPF, telefone..."
           className="w-full bg-dark-900 border border-slate-700 rounded-xl pl-10 pr-10 py-3 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
         />
         {searchQuery && (
@@ -550,6 +566,9 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                         )}
                       </div>
                       <p className="text-xs text-slate-400">CPF: {user.profile?.cpf || user.username}</p>
+                      {user.profile?.phone && (
+                        <p className="text-xs text-slate-400">Telefone: {user.profile.phone}</p>
+                      )}
                       <p className="text-[11px] text-slate-500">
                         Última entrada: {user.last_login_at ? new Date(user.last_login_at).toLocaleString('pt-BR') : '—'}
                       </p>

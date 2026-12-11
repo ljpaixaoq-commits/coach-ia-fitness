@@ -1278,23 +1278,41 @@ export async function registerUserAdmin(input: RegisterInput, password: string):
 // ── Admin: Update User Profile ─────────────────────────────────
 export async function updateUserProfileAdmin(
   accountId: string,
-  data: { name?: string; cpf?: string; birth_date?: string; email?: string; gender?: string; nickname?: string; avatar_url?: string }
+  data: { name?: string; cpf?: string; birth_date?: string; email?: string; gender?: string; nickname?: string; avatar_url?: string; phone?: string; role?: 'member' | 'professor' | 'admin' }
 ): Promise<void> {
   // Get the perfil_id from the account
   const { data: account, error: accError } = await supabase
     .from('contas_usuario')
-    .select('perfil_id')
+    .select('perfil_id, papel, acesso_expira_em')
     .eq('id', accountId)
     .maybeSingle();
 
   if (accError || !account) throw new Error('Conta não encontrada.');
 
   const updates: Record<string, any> = {};
+  const accountUpdates: Record<string, any> = {};
+  const now = new Date().toISOString();
   if (data.name !== undefined) updates.nome = data.name.trim();
   if (data.nickname !== undefined) updates.apelido = data.nickname.trim();
   if (data.avatar_url !== undefined) updates.url_avatar = data.avatar_url || null;
   if (data.email !== undefined) updates.email = data.email || null;
+  if (data.phone !== undefined) updates.telefone = data.phone.trim() || null;
   if (data.gender !== undefined) updates.genero = data.gender;
+  if (data.role !== undefined) {
+    if (!['member', 'professor', 'admin'].includes(data.role)) {
+      throw new Error('Perfil de usuário inválido.');
+    }
+    updates.papel = data.role;
+    if (data.role !== 'member') updates.professor_id = null;
+    accountUpdates.papel = data.role;
+    if (data.role === 'admin') {
+      accountUpdates.acesso_expira_em = null;
+      accountUpdates.dias_acesso = null;
+    } else if (account.papel === 'admin' && !account.acesso_expira_em) {
+      accountUpdates.acesso_expira_em = addDaysToToday(DEFAULT_ACCESS_DAYS);
+      accountUpdates.dias_acesso = DEFAULT_ACCESS_DAYS;
+    }
+  }
   if (data.birth_date !== undefined) {
     updates.data_nascimento = data.birth_date;
     updates.idade = calcAge(data.birth_date);
@@ -1313,12 +1331,12 @@ export async function updateUserProfileAdmin(
     }
     updates.cpf = c;
     // Also update the nome_usuario in contas_usuario
-    await supabase.from('contas_usuario').update({ nome_usuario: c }).eq('id', accountId);
+    accountUpdates.nome_usuario = c;
   }
 
-  if (Object.keys(updates).length === 0) return;
+  if (Object.keys(updates).length === 0 && Object.keys(accountUpdates).length === 0) return;
 
-  updates.atualizado_em = new Date().toISOString();
+  updates.atualizado_em = now;
 
   const { error } = await supabase
     .from('perfis')
@@ -1326,6 +1344,24 @@ export async function updateUserProfileAdmin(
     .eq('id', account.perfil_id);
 
   if (error) throw new Error('Erro ao atualizar perfil: ' + error.message);
+
+  if (Object.keys(accountUpdates).length > 0) {
+    accountUpdates.atualizado_em = now;
+    const { error: accUpdateError } = await supabase
+      .from('contas_usuario')
+      .update(accountUpdates)
+      .eq('id', accountId);
+    if (accUpdateError) throw new Error('Erro ao atualizar conta: ' + accUpdateError.message);
+  }
+
+  // Ao deixar de ser professor, desvincula os alunos que apontavam para ele
+  if (data.role !== undefined && data.role !== 'professor' && account.papel === 'professor') {
+    const { error: unlinkError } = await supabase
+      .from('perfis')
+      .update({ professor_id: null })
+      .eq('professor_id', account.perfil_id);
+    if (unlinkError) throw new Error('Erro ao desvincular alunos: ' + unlinkError.message);
+  }
 }
 
 // ── Admin: Update User Password ────────────────────────────────

@@ -454,7 +454,7 @@ export function useAppStore() {
     }
   };
 
-  const updateUserProfile = async (accountId: string, data: { name?: string; cpf?: string; birth_date?: string; email?: string; gender?: string }) => {
+  const updateUserProfile = async (accountId: string, data: { name?: string; cpf?: string; birth_date?: string; email?: string; gender?: string; nickname?: string; phone?: string; role?: 'member' | 'professor' | 'admin' }) => {
     setAuthError(null);
     try {
       await updateUserProfileAdmin(accountId, data);
