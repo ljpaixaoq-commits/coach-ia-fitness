@@ -228,6 +228,8 @@ export function App() {
             <GoalsView
               goals={store.goals}
               onAddGoal={store.addGoal}
+              onUpdateGoal={store.updateGoal}
+              onDeleteGoal={store.deleteGoalEntry}
             />
           )}
 

@@ -244,6 +244,7 @@ export interface Goal {
   category: 'weight' | 'workout_frequency' | 'water' | 'sleep' | 'steps' | 'nutrition';
   current_value: number;
   target_value: number;
+  start_value?: number;
   unit: string;
   deadline?: string;
   status: 'in_progress' | 'completed' | 'paused';

@@ -43,6 +43,7 @@ import {
   syncInjury,
   syncPhoto,
   syncGoal,
+  deleteGoal,
   syncMessage,
   syncWorkout,
   syncWorkoutExercise,
@@ -670,7 +671,10 @@ export function useAppStore() {
     setHealthMetrics(data.healthMetrics);
     setInjuries(data.injuries);
     setPhotos(data.photos);
-    setGoals(data.goals);
+    setGoals(prev => data.goals.map(g => {
+      const existing = prev.find(p => p.id === g.id);
+      return { ...g, start_value: g.start_value ?? existing?.start_value };
+    }));
     setMessages(data.messages);
     if (dedupeNotes.length > 0) {
       const aiMsg: AICoachMessage = {
@@ -1226,11 +1230,22 @@ export function useAppStore() {
   const addGoal = (goal: Omit<Goal, 'id' | 'profile_id'>) => {
     const newGoal: Goal = {
       ...goal,
+      start_value: goal.start_value ?? goal.current_value,
       id: `goal-${Date.now()}`,
       profile_id: activeProfile.id
     };
     setGoals(prev => [...prev, newGoal]);
     syncGoal(newGoal);
+  };
+
+  const updateGoal = (goal: Goal) => {
+    setGoals(prev => prev.map(g => (g.id === goal.id ? goal : g)));
+    syncGoal(goal);
+  };
+
+  const deleteGoalEntry = (goalId: string) => {
+    setGoals(prev => prev.filter(g => g.id !== goalId));
+    deleteGoal(goalId);
   };
 
   // AI Chat Actions
@@ -1669,6 +1684,8 @@ export function useAppStore() {
     addPhoto,
     goals: userGoals,
     addGoal,
+    updateGoal,
+    deleteGoalEntry,
     messages: userMessages,
     sendAICoachMessage,
     handleCoachAction,

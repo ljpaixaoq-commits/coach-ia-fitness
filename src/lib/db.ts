@@ -275,6 +275,7 @@ function mapGoal(g: any): Goal {
     category: g.categoria,
     current_value: g.valor_atual,
     target_value: g.valor_objetivo,
+    start_value: g.valor_inicial ?? undefined,
     unit: g.unidade,
     deadline: g.prazo,
     status: g.status || 'in_progress'
@@ -565,6 +566,7 @@ function toGoalColumns(g: Goal): Record<string, any> {
     categoria: g.category,
     valor_atual: g.current_value,
     valor_objetivo: g.target_value,
+    valor_inicial: g.start_value,
     unidade: g.unit,
     prazo: g.deadline,
     status: g.status
@@ -858,7 +860,19 @@ export function syncPhoto(p: EvolutionPhoto) {
 
 // ── Goal Sync ──────────────────────────────────────────────────
 export function syncGoal(g: Goal) {
-  upsert('metas', toGoalColumns(g));
+  const columns = toGoalColumns(g);
+  return upsert('metas', columns).then(error => {
+    if (error && columns.valor_inicial !== undefined && `${error.message}`.includes('valor_inicial')) {
+      const fallback = { ...columns };
+      delete fallback.valor_inicial;
+      return upsert('metas', fallback);
+    }
+    return error;
+  });
+}
+
+export function deleteGoal(id: string) {
+  return remove('metas', id);
 }
 
 // ── AI Message Sync ────────────────────────────────────────────

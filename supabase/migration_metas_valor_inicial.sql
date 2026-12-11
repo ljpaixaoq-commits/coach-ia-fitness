@@ -1,0 +1,1 @@
+ALTER TABLE metas ADD COLUMN IF NOT EXISTS valor_inicial NUMERIC(10,2);
