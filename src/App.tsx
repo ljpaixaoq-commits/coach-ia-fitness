@@ -55,6 +55,23 @@ export function App() {
     html.classList.add(store.theme);
   }, [store.theme]);
 
+  // Área do professor: recarrega os vínculos ao entrar e periodicamente,
+  // para refletir alunos que desvincularam ou trocaram de professor.
+  useEffect(() => {
+    if (store.activeTab !== 'professor' || store.currentUser?.role !== 'professor') return;
+    store.refreshData();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') store.refreshData();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    const intervalId = window.setInterval(() => store.refreshData(), 60 * 1000);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.clearInterval(intervalId);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store.activeTab, store.currentUser?.role]);
+
   if (!store.isAuthenticated) {
     return (
       <AuthView

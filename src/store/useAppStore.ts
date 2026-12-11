@@ -64,6 +64,7 @@ import {
   updateUserPasswordAdmin,
   uploadAvatar,
   updateProfileAvatarUrl,
+  getProfileProfessorId,
   fetchMessageHistory,
   UserWithProfile,
   RegisterInput
@@ -694,6 +695,17 @@ export function useAppStore() {
       refreshFromDB(data);
     });
   }, []);
+
+  // Recarrega dados do banco (ex.: ao abrir a área do professor, para refletir vínculos atuais)
+  const refreshData = async (): Promise<void> => {
+    if (!isSupabaseConfigured()) return;
+    try {
+      const data = await loadAllData();
+      if (data) refreshFromDB(data);
+    } catch (e) {
+      console.error('Falha ao recarregar dados:', e);
+    }
+  };
 
   // Seed initial data if database is empty + ensure admin account
   useEffect(() => {
@@ -1493,18 +1505,25 @@ export function useAppStore() {
   };
 
   // Professor: a gestão é restrita aos alunos vinculados a ele
-  const ensureLinkedStudent = (profileId: string) => {
-    const isLinked = !!currentUser
-      && currentUser.role === 'professor'
-      && profiles.some(p => p.id === profileId && p.professor_id === currentUser.profile_id);
-    if (!isLinked) {
+  const ensureLinkedStudent = async (profileId: string) => {
+    if (!currentUser || currentUser.role !== 'professor') {
+      throw new Error('Apenas professores podem gerenciar alunos.');
+    }
+    let linked: boolean;
+    if (isSupabaseConfigured()) {
+      const currentProfessorId = await getProfileProfessorId(profileId);
+      linked = currentProfessorId === currentUser.profile_id;
+    } else {
+      linked = profiles.some(p => p.id === profileId && p.professor_id === currentUser.profile_id);
+    }
+    if (!linked) {
       throw new Error('Você só pode gerenciar alunos vinculados a você.');
     }
   };
 
   // Professor: save a workout on behalf of a student
   const saveWorkoutForProfile = async (workout: Workout): Promise<void> => {
-    ensureLinkedStudent(workout.profile_id);
+    await ensureLinkedStudent(workout.profile_id);
     const existing = workouts.find(w => w.id === workout.id);
     const nextIds = new Set((workout.exercises ?? []).map(e => e.id));
     const removed = (existing?.exercises ?? []).filter(e => !nextIds.has(e.id));
@@ -1524,14 +1543,14 @@ export function useAppStore() {
   const deleteWorkoutForProfile = async (workoutId: string): Promise<void> => {
     const target = workouts.find(w => w.id === workoutId);
     if (!target) return;
-    ensureLinkedStudent(target.profile_id);
+    await ensureLinkedStudent(target.profile_id);
     setWorkouts(prev => prev.filter(w => w.id !== workoutId));
     await deleteWorkouts([workoutId]);
   };
 
   // Professor: manage a student's diet (meals) and supplements
   const saveMealForProfile = async (meal: Meal): Promise<void> => {
-    ensureLinkedStudent(meal.profile_id);
+    await ensureLinkedStudent(meal.profile_id);
     setMeals(prev => {
       const exists = prev.some(m => m.id === meal.id);
       return exists ? prev.map(m => (m.id === meal.id ? meal : m)) : [meal, ...prev];
@@ -1542,13 +1561,13 @@ export function useAppStore() {
   const deleteMealForProfile = async (mealId: string): Promise<void> => {
     const target = meals.find(m => m.id === mealId);
     if (!target) return;
-    ensureLinkedStudent(target.profile_id);
+    await ensureLinkedStudent(target.profile_id);
     setMeals(prev => prev.filter(m => m.id !== mealId));
     await deleteMeal(mealId);
   };
 
   const saveSupplementForProfile = async (supp: Supplement): Promise<void> => {
-    ensureLinkedStudent(supp.profile_id);
+    await ensureLinkedStudent(supp.profile_id);
     setSupplements(prev => {
       const exists = prev.some(s => s.id === supp.id);
       return exists ? prev.map(s => (s.id === supp.id ? supp : s)) : [...prev, supp];
@@ -1559,7 +1578,7 @@ export function useAppStore() {
   const deleteSupplementForProfile = async (suppId: string): Promise<void> => {
     const target = supplements.find(s => s.id === suppId);
     if (!target) return;
-    ensureLinkedStudent(target.profile_id);
+    await ensureLinkedStudent(target.profile_id);
     setSupplements(prev => prev.filter(s => s.id !== suppId));
     await deleteSupplement(suppId);
   };
@@ -1647,6 +1666,7 @@ export function useAppStore() {
     clearWorkouts,
     professors,
     students,
+    refreshData,
     saveWorkoutForProfile,
     deleteWorkoutForProfile,
     saveMealForProfile,

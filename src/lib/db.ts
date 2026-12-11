@@ -768,6 +768,17 @@ export async function updateProfileAvatarUrl(profileId: string, url: string): Pr
   if (error) throw new Error('Erro ao salvar foto: ' + error.message);
 }
 
+export async function getProfileProfessorId(profileId: string): Promise<string | null> {
+  if (!isSupabaseConfigured()) return null;
+  const { data, error } = await supabase
+    .from('perfis')
+    .select('professor_id')
+    .eq('id', profileId)
+    .maybeSingle();
+  if (error) throw new Error('Erro ao validar vínculo com o aluno: ' + error.message);
+  return data?.professor_id ?? null;
+}
+
 // ── Workout Sync ───────────────────────────────────────────────
 export function syncWorkout(w: Workout) {
   return upsert('treinos', toWorkoutColumns(w));
