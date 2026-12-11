@@ -294,29 +294,31 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
             </div>
 
             {/* Progress & AI Action */}
-            <div className="flex items-center space-x-4">
-              <div className="text-right">
+            <div className="flex w-full flex-col gap-3 lg:w-auto">
+              <div className="text-left lg:text-right">
                 <div className="text-xs text-slate-400">Progresso da Sessão</div>
                 <div className="text-lg font-black text-emerald-400">{completedExercises}/{totalExercises} exercícios ({progressPct}%)</div>
               </div>
-              <button
-                onClick={handleFinalizeClick}
-                className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center space-x-1.5 transition-all ${
-                  currentWorkout.is_completed
-                    ? 'bg-emerald-600/20 border-emerald-500/40 text-emerald-300 shadow-glow-emerald'
-                    : 'bg-emerald-600 hover:bg-emerald-500 border-emerald-500 text-white shadow-glow-emerald'
-                }`}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{currentWorkout.is_completed ? 'Treino Finalizado ✔' : 'Finalizar Treino'}</span>
-              </button>
-              <button
-                onClick={() => onAskAIForAdaptation(`Estou realizando o ${currentWorkout.title}. Gostaria de sugestão para trocar algum exercício ou ajustar cargas hoje.`)}
-                className="px-3 py-2 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/30 text-purple-300 text-xs font-bold flex items-center space-x-1.5 transition-all"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Pedir Ajuste à IA</span>
-              </button>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button
+                  onClick={handleFinalizeClick}
+                  className={`w-full justify-center px-3 py-2.5 rounded-xl border text-xs font-bold flex items-center space-x-1.5 transition-all sm:w-auto sm:py-2 ${
+                    currentWorkout.is_completed
+                      ? 'bg-emerald-600/20 border-emerald-500/40 text-emerald-300 shadow-glow-emerald'
+                      : 'bg-emerald-600 hover:bg-emerald-500 border-emerald-500 text-white shadow-glow-emerald'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>{currentWorkout.is_completed ? 'Treino Finalizado ✔' : 'Finalizar Treino'}</span>
+                </button>
+                <button
+                  onClick={() => onAskAIForAdaptation(`Estou realizando o ${currentWorkout.title}. Gostaria de sugestão para trocar algum exercício ou ajustar cargas hoje.`)}
+                  className="w-full justify-center px-3 py-2.5 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/30 text-purple-300 text-xs font-bold flex items-center space-x-1.5 transition-all sm:w-auto sm:py-2"
+                >
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>Pedir Ajuste à IA</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -352,8 +354,8 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
                 }`}
               >
                 {/* Exercise Header */}
-                <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-800/80">
-                  <div className="flex items-start space-x-3">
+                <div className="flex flex-col gap-3 pb-3 border-b border-slate-800/80 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex min-w-0 items-start space-x-3">
                     {/* Checkbox Geral de Exercício */}
                     <button
                       onClick={() => onToggleExercise(currentWorkout.id, ex.id)}
@@ -367,11 +369,11 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
                       )}
                     </button>
 
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-bold text-slate-500">#{idx + 1}</span>
                         <h5
-                          className={`text-base font-bold ${
+                          className={`text-base font-bold break-words ${
                             ex.completed ? 'line-through text-slate-400' : 'text-white'
                           }`}
                         >
@@ -398,7 +400,7 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
                   </div>
 
                   {/* Video and Rest Timer Buttons */}
-                  <div className="flex items-center space-x-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 sm:justify-end shrink-0">
                     {ex.video_url && (
                       <button
                         onClick={() => setActiveVideoModal(ex)}
@@ -674,7 +676,7 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
       {/* 4. Video Demonstration Modal */}
       {activeVideoModal && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-dark-900 border border-slate-700 rounded-3xl p-6 max-w-2xl w-full space-y-4 shadow-2xl">
+          <div className="bg-dark-900 border border-slate-700 rounded-3xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-xs font-bold text-purple-400 uppercase tracking-wider">{activeVideoModal.muscle_group}</span>
@@ -740,7 +742,7 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
       {/* 5. Aviso de exercícios pendentes ao finalizar */}
       {showPendingFinalize && currentWorkout && (
         <div className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-dark-900 border border-amber-500/40 rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl text-center">
+          <div className="bg-dark-900 border border-amber-500/40 rounded-3xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4 shadow-2xl text-center">
             <div className="flex flex-col items-center space-y-2">
               <div className="w-14 h-14 rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center">
                 <AlertTriangle className="w-7 h-7 text-amber-400" />
@@ -774,7 +776,7 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
       {/* 6. Resumo do Treino Finalizado */}
       {workoutResult && (
         <div className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-dark-900 border border-emerald-500/40 rounded-3xl p-6 lg:p-8 max-w-md w-full space-y-5 shadow-2xl text-center">
+          <div className="bg-dark-900 border border-emerald-500/40 rounded-3xl p-6 lg:p-8 max-w-md w-full max-h-[90vh] overflow-y-auto space-y-5 shadow-2xl text-center">
             <div className="flex flex-col items-center space-y-2">
               <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center">
                 <CheckCircle2 className="w-8 h-8 text-emerald-400" />
