@@ -7,8 +7,18 @@ import {
   Flame,
   PieChart,
   ChevronRight,
-  Sparkles
+  Sparkles,
+  Trash2
 } from 'lucide-react';
+
+const MEAL_TYPE_LABELS: Record<MealType, string> = {
+  breakfast: 'Café da Manhã',
+  lunch: 'Almoço',
+  dinner: 'Jantar',
+  snack: 'Lanche',
+  pre_workout: 'Pré-Treino',
+  post_workout: 'Pós-Treino'
+};
 
 interface NutritionViewProps {
   profile: Profile;
@@ -20,6 +30,7 @@ interface NutritionViewProps {
   todayWaterTotal: number;
   onAddMeal: (meal: Omit<Meal, 'id' | 'profile_id'>) => void;
   onAddWater: (ml: number) => void;
+  onDeleteMeal: (id: string) => void;
 }
 
 export const NutritionView: React.FC<NutritionViewProps> = ({
@@ -31,7 +42,8 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
   todayFats,
   todayWaterTotal,
   onAddMeal,
-  onAddWater
+  onAddWater,
+  onDeleteMeal
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [mealType, setMealType] = useState<MealType>('breakfast');
@@ -168,6 +180,11 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
       <div className="space-y-3">
         <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400">Refeições de Hoje</h3>
         <div className="space-y-3">
+          {meals.length === 0 && (
+            <div className="p-6 rounded-2xl bg-dark-850 border border-dashed border-slate-700 text-center text-xs text-slate-500">
+              Nenhuma refeição registrada hoje. Clique em "Registrar Refeição" para começar.
+            </div>
+          )}
           {meals.map((meal) => (
             <div
               key={meal.id}
@@ -176,12 +193,20 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-dark-800 text-slate-400">
-                    {meal.meal_type}
+                    {MEAL_TYPE_LABELS[meal.meal_type] ?? meal.meal_type}
                   </span>
                   <h4 className="text-sm font-bold text-white mt-1">{meal.title}</h4>
                 </div>
-                <div className="text-right">
+                <div className="flex items-center space-x-3">
                   <span className="text-base font-extrabold text-amber-400">{meal.total_calories} kcal</span>
+                  <button
+                    onClick={() => onDeleteMeal(meal.id)}
+                    title="Excluir refeição"
+                    aria-label="Excluir refeição"
+                    className="p-1.5 rounded-lg bg-dark-800 text-rose-400 hover:bg-rose-500/20 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
 

@@ -1142,6 +1142,11 @@ export function useAppStore() {
     syncMeal(newMeal);
   };
 
+  const deleteMealEntry = (mealId: string) => {
+    setMeals(prev => prev.filter(m => m.id !== mealId));
+    deleteMeal(mealId);
+  };
+
   // Supplement Actions
   const addSupplement = (supp: Omit<Supplement, 'id' | 'profile_id'>) => {
     const newSupp: Supplement = {
@@ -1151,6 +1156,11 @@ export function useAppStore() {
     };
     setSupplements(prev => [...prev, newSupp]);
     syncSupplement(newSupp);
+  };
+
+  const deleteSupplementEntry = (suppId: string) => {
+    setSupplements(prev => prev.filter(s => s.id !== suppId));
+    deleteSupplement(suppId);
   };
 
   const takeSupplementDose = (suppId: string) => {
@@ -1642,11 +1652,13 @@ export function useAppStore() {
     todayCarbs,
     todayFats,
     addMeal,
+    deleteMealEntry,
     todayWaterTotal,
     addWater,
     supplements: userSupplements,
     allSupplements: supplements,
     addSupplement,
+    deleteSupplementEntry,
     takeSupplementDose,
     healthMetrics: userHealthMetrics,
     addHealthMetric,

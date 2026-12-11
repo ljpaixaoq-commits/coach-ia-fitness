@@ -26,6 +26,53 @@ interface EvolutionViewProps {
   onAddMetric: (metric: Omit<HealthMetric, 'id' | 'profile_id'>) => void;
 }
 
+const calculateNavyBodyFat = ({
+  gender,
+  heightCm,
+  waistCm,
+  neckCm,
+  hipCm,
+}: {
+  gender: 'male' | 'female';
+  heightCm: number;
+  waistCm: number;
+  neckCm: number;
+  hipCm?: number;
+}): { value?: number; issue?: string } => {
+  const missing: string[] = [];
+  if (!heightCm) missing.push('altura no perfil');
+  if (!neckCm) missing.push('pescoço');
+  if (!waistCm) missing.push('cintura');
+  if (gender === 'female' && !hipCm) missing.push('quadril');
+
+  if (missing.length > 0) {
+    return { issue: `Preencha: ${missing.join(', ')}.` };
+  }
+
+  const circumference = gender === 'female'
+    ? waistCm + (hipCm ?? 0) - neckCm
+    : waistCm - neckCm;
+
+  if (!isFinite(circumference) || circumference <= 0) {
+    return {
+      issue: gender === 'female'
+        ? 'Cintura + quadril deve ser maior que o pescoço.'
+        : 'Cintura deve ser maior que o pescoço.',
+    };
+  }
+
+  const heightLog = Math.log10(heightCm);
+  const bodyFat = gender === 'female'
+    ? 495 / (1.29579 - 0.35004 * Math.log10(circumference) + 0.22100 * heightLog) - 450
+    : 495 / (1.0324 - 0.19077 * Math.log10(circumference) + 0.15456 * heightLog) - 450;
+
+  if (!isFinite(bodyFat) || bodyFat <= 0 || bodyFat >= 70) {
+    return { issue: 'As medidas informadas geraram um resultado fora da faixa válida (0–70%).' };
+  }
+
+  return { value: parseFloat(bodyFat.toFixed(1)) };
+};
+
 export const EvolutionView: React.FC<EvolutionViewProps> = ({
   profile,
   healthMetrics,
@@ -39,16 +86,52 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
   const [newWaist, setNewWaist] = useState('');
   const [newArm, setNewArm] = useState('');
   const [newThigh, setNewThigh] = useState('');
+  const [newNeck, setNewNeck] = useState('');
+  const [newHip, setNewHip] = useState('');
+  const [formulaGender, setFormulaGender] = useState<'male' | 'female'>(
+    profile.gender === 'female' ? 'female' : 'male'
+  );
 
-  // Prepare chart data
-  const chartData = healthMetrics.map((hm) => ({
-    date: hm.measured_at.slice(5), // MM-DD
+  // Prepare chart data (ordem cronológica)
+  const sortedMetrics = [...healthMetrics].sort((a, b) => a.measured_at.localeCompare(b.measured_at));
+  const chartData = sortedMetrics.map((hm) => ({
+    date: hm.measured_at.slice(5, 10), // MM-DD
     peso: hm.weight_kg,
     gordura: hm.body_fat_pct,
     musculo: hm.muscle_mass_kg
   }));
 
-  const latestMetric = healthMetrics[healthMetrics.length - 1];
+  const latestMetric = sortedMetrics[sortedMetrics.length - 1];
+  const firstMetric = sortedMetrics[0];
+
+  const currentWeight = latestMetric?.weight_kg ?? profile.current_weight;
+  const currentBmi = latestMetric?.bmi
+    ?? (currentWeight && profile.height ? parseFloat((currentWeight / Math.pow(profile.height / 100, 2)).toFixed(1)) : undefined);
+  const currentFat = latestMetric?.body_fat_pct ?? profile.body_fat_percentage;
+  const currentMuscle = latestMetric?.muscle_mass_kg ?? profile.muscle_mass_kg;
+
+  const bmiLabel = currentBmi
+    ? currentBmi < 18.5 ? 'Abaixo do peso'
+      : currentBmi < 25 ? 'Faixa Saudável'
+        : currentBmi < 30 ? 'Sobrepeso'
+          : 'Obesidade'
+    : 'Sem registro';
+
+  const fatDelta = latestMetric?.body_fat_pct != null && firstMetric?.body_fat_pct != null && sortedMetrics.length > 1
+    ? latestMetric.body_fat_pct - firstMetric.body_fat_pct
+    : undefined;
+  const muscleDelta = latestMetric?.muscle_mass_kg != null && firstMetric?.muscle_mass_kg != null && sortedMetrics.length > 1
+    ? latestMetric.muscle_mass_kg - firstMetric.muscle_mass_kg
+    : undefined;
+
+  const navyResult = calculateNavyBodyFat({
+    gender: formulaGender,
+    heightCm: profile.height,
+    waistCm: Number(newWaist),
+    neckCm: Number(newNeck),
+    hipCm: formulaGender === 'female' ? Number(newHip) : undefined,
+  });
+  const estimatedBodyFat = navyResult.value;
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,16 +139,25 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
 
     const weightNum = parseFloat(newWeight);
     const heightM = profile.height / 100;
-    const bmiCalculated = parseFloat((weightNum / (heightM * heightM)).toFixed(1));
+    const bmiCalculated = heightM > 0 ? parseFloat((weightNum / (heightM * heightM)).toFixed(1)) : undefined;
+    const bodyFatValue = newFatPct ? parseFloat(newFatPct) : estimatedBodyFat;
+
+    if (!newFatPct && estimatedBodyFat == null) {
+      const proceed = window.confirm(
+        `Não foi possível calcular o % de gordura pela Fórmula da Marinha.\n\nMotivo: ${navyResult.issue ?? 'medidas inválidas.'}\n\nDeseja salvar o registro sem o % de gordura?`
+      );
+      if (!proceed) return;
+    }
 
     onAddMetric({
       measured_at: new Date().toISOString().split('T')[0],
       weight_kg: weightNum,
       bmi: bmiCalculated,
-      body_fat_pct: newFatPct ? parseFloat(newFatPct) : undefined,
+      body_fat_pct: bodyFatValue,
       muscle_mass_kg: newMuscle ? parseFloat(newMuscle) : undefined,
       chest_cm: newChest ? parseFloat(newChest) : undefined,
       waist_cm: newWaist ? parseFloat(newWaist) : undefined,
+      hips_cm: newHip ? parseFloat(newHip) : undefined,
       right_arm_cm: newArm ? parseFloat(newArm) : undefined,
       right_thigh_cm: newThigh ? parseFloat(newThigh) : undefined
     });
@@ -78,6 +170,9 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
     setNewWaist('');
     setNewArm('');
     setNewThigh('');
+    setNewNeck('');
+    setNewHip('');
+    setFormulaGender(profile.gender === 'female' ? 'female' : 'male');
   };
 
   return (
@@ -107,26 +202,38 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
         <div className="glass-card p-4 rounded-2xl space-y-1">
           <div className="text-xs text-slate-400">Peso Atual</div>
-          <div className="text-2xl font-extrabold text-white">{profile.current_weight} kg</div>
-          <div className="text-[11px] text-emerald-400 font-semibold">Meta: {profile.target_weight} kg</div>
+          <div className="text-2xl font-extrabold text-white">{currentWeight ? `${currentWeight} kg` : '—'}</div>
+          <div className="text-[11px] text-emerald-400 font-semibold">Meta: {profile.target_weight ? `${profile.target_weight} kg` : '—'}</div>
         </div>
 
         <div className="glass-card p-4 rounded-2xl space-y-1">
           <div className="text-xs text-slate-400">IMC (Índice de Massa)</div>
-          <div className="text-2xl font-extrabold text-white">{latestMetric?.bmi || 26.7}</div>
-          <div className="text-[11px] text-blue-400 font-semibold">Faixa Saudável</div>
+          <div className="text-2xl font-extrabold text-white">{currentBmi ?? '—'}</div>
+          <div className="text-[11px] text-blue-400 font-semibold">{bmiLabel}</div>
         </div>
 
         <div className="glass-card p-4 rounded-2xl space-y-1">
           <div className="text-xs text-slate-400">% Gordura Atual</div>
-          <div className="text-2xl font-extrabold text-amber-400">{profile.body_fat_percentage || 19.2}%</div>
-          <div className="text-[11px] text-emerald-400 font-semibold">↓ -2.3% no período</div>
+          <div className="text-2xl font-extrabold text-amber-400">{currentFat != null ? `${currentFat}%` : '—'}</div>
+          {fatDelta != null ? (
+            <div className={`text-[11px] font-semibold ${fatDelta <= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+              {fatDelta <= 0 ? '↓' : '↑'} {Math.abs(fatDelta).toFixed(1)}% no período
+            </div>
+          ) : (
+            <div className="text-[11px] text-slate-500 font-semibold">Sem histórico comparativo</div>
+          )}
         </div>
 
         <div className="glass-card p-4 rounded-2xl space-y-1">
           <div className="text-xs text-slate-400">Massa Muscular</div>
-          <div className="text-2xl font-extrabold text-purple-400">{profile.muscle_mass_kg || 63.8} kg</div>
-          <div className="text-[11px] text-purple-300 font-semibold">↑ Ganho de 1.3 kg</div>
+          <div className="text-2xl font-extrabold text-purple-400">{currentMuscle != null ? `${currentMuscle} kg` : '—'}</div>
+          {muscleDelta != null ? (
+            <div className={`text-[11px] font-semibold ${muscleDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+              {muscleDelta >= 0 ? '↑' : '↓'} {Math.abs(muscleDelta).toFixed(1)} kg no período
+            </div>
+          ) : (
+            <div className="text-[11px] text-slate-500 font-semibold">Sem histórico comparativo</div>
+          )}
         </div>
       </div>
 
@@ -141,6 +248,11 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
         </div>
 
         <div className="h-64 w-full">
+          {chartData.length === 0 ? (
+            <div className="h-full flex items-center justify-center text-xs text-slate-500">
+              Nenhuma pesagem registrada ainda. Clique em "Registrar Nova Pesagem".
+            </div>
+          ) : (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
@@ -159,6 +271,7 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
               <Line type="monotone" dataKey="musculo" name="Massa Magra (kg)" stroke="#8B5CF6" strokeWidth={2} strokeDasharray="4 4" />
             </LineChart>
           </ResponsiveContainer>
+          )}
         </div>
       </div>
 
@@ -182,7 +295,12 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800">
-              {healthMetrics.map((m) => (
+              {sortedMetrics.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="p-4 text-center text-slate-500">Nenhum registro de medidas ainda.</td>
+                </tr>
+              )}
+              {[...sortedMetrics].reverse().map((m) => (
                 <tr key={m.id} className="hover:bg-dark-850">
                   <td className="p-3 font-semibold text-white">{m.measured_at}</td>
                   <td className="p-3 text-blue-400 font-bold">{m.weight_kg} kg</td>
@@ -222,13 +340,38 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-slate-400 block mb-1">% de Gordura</label>
+                  <label className="text-slate-400 block mb-1">Sexo (para o cálculo)</label>
+                  <select
+                    value={formulaGender}
+                    onChange={(e) => setFormulaGender(e.target.value as 'male' | 'female')}
+                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                  >
+                    <option value="male">Masculino</option>
+                    <option value="female">Feminino</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Pescoço (cm)</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    value={newNeck}
+                    onChange={(e) => setNewNeck(e.target.value)}
+                    placeholder="Ex: 38"
+                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-slate-400 block mb-1">% de Gordura (opcional)</label>
                   <input
                     type="number"
                     step="0.1"
                     value={newFatPct}
                     onChange={(e) => setNewFatPct(e.target.value)}
-                    placeholder="Ex: 18.9"
+                    placeholder={estimatedBodyFat != null ? `Auto: ${estimatedBodyFat}%` : 'Ex: 18.9'}
                     className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
                   />
                 </div>
@@ -258,6 +401,20 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
                   />
                 </div>
                 <div>
+                  <label className="text-slate-400 block mb-1">Tórax (cm)</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    value={newChest}
+                    onChange={(e) => setNewChest(e.target.value)}
+                    placeholder="Ex: 102"
+                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
                   <label className="text-slate-400 block mb-1">Braço Direito (cm)</label>
                   <input
                     type="number"
@@ -268,6 +425,39 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
                     className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
                   />
                 </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Coxa Direita (cm)</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    value={newThigh}
+                    onChange={(e) => setNewThigh(e.target.value)}
+                    placeholder="Ex: 58"
+                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                  />
+                </div>
+              </div>
+
+              {formulaGender === 'female' && (
+                <div>
+                  <label className="text-slate-400 block mb-1">Quadril (cm) — necessário para o cálculo</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    value={newHip}
+                    onChange={(e) => setNewHip(e.target.value)}
+                    placeholder="Ex: 96"
+                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                  />
+                </div>
+              )}
+
+              <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-[11px] text-slate-300 leading-relaxed">
+                {newFatPct
+                  ? `Será usado o valor informado: ${newFatPct}%.`
+                  : estimatedBodyFat != null
+                    ? `Estimativa pela Fórmula da Marinha: ${estimatedBodyFat}% (será salva automaticamente).`
+                    : navyResult.issue ?? 'Preencha os campos para calcular automaticamente.'}
               </div>
 
               <div className="pt-2 flex gap-2">

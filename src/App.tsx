@@ -194,6 +194,7 @@ export function App() {
               todayWaterTotal={store.todayWaterTotal}
               onAddMeal={store.addMeal}
               onAddWater={store.addWater}
+              onDeleteMeal={store.deleteMealEntry}
             />
           )}
 
@@ -202,6 +203,7 @@ export function App() {
               supplements={store.supplements}
               onTakeDose={store.takeSupplementDose}
               onAddSupplement={store.addSupplement}
+              onDeleteSupplement={store.deleteSupplementEntry}
             />
           )}
 
@@ -211,6 +213,7 @@ export function App() {
               healthMetrics={store.healthMetrics}
               onUpdatePainLevel={store.updateInjuryPainLevel}
               onAddInjury={store.addInjuryLog}
+              onAddMetric={store.addHealthMetric}
             />
           )}
 

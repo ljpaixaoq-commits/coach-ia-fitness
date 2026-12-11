@@ -8,19 +8,22 @@ import {
   CheckCircle2,
   Clock,
   Package,
-  Layers
+  Layers,
+  Trash2
 } from 'lucide-react';
 
 interface SupplementsViewProps {
   supplements: Supplement[];
   onTakeDose: (id: string) => void;
   onAddSupplement: (supp: Omit<Supplement, 'id' | 'profile_id'>) => void;
+  onDeleteSupplement: (id: string) => void;
 }
 
 export const SupplementsView: React.FC<SupplementsViewProps> = ({
   supplements,
   onTakeDose,
-  onAddSupplement
+  onAddSupplement,
+  onDeleteSupplement
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [name, setName] = useState('');
@@ -45,7 +48,7 @@ export const SupplementsView: React.FC<SupplementsViewProps> = ({
       current_stock_doses: parseInt(stock, 10) || 30,
       min_stock_alert: 7,
       unit: 'doses',
-      is_custom_blend: isCustom,
+      is_custom_blend: isCustom && !customBlend,
       is_active: true
     });
 
@@ -104,13 +107,23 @@ export const SupplementsView: React.FC<SupplementsViewProps> = ({
             </div>
 
             {/* Action Take Dose */}
-            <button
-              onClick={() => onTakeDose(customBlend.id)}
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-bold text-xs flex items-center space-x-2 shadow-lg transition-all"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Registrar Dose Ingerida</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => onDeleteSupplement(customBlend.id)}
+                title="Excluir suplemento"
+                aria-label="Excluir mistura personalizada"
+                className="p-2 rounded-xl bg-dark-800 text-rose-400 hover:bg-rose-500/20 transition-colors"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => onTakeDose(customBlend.id)}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-bold text-xs flex items-center space-x-2 shadow-lg transition-all"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Registrar Dose Ingerida</span>
+              </button>
+            </div>
           </div>
 
           {/* Receita da Mistura */}
@@ -166,6 +179,11 @@ export const SupplementsView: React.FC<SupplementsViewProps> = ({
         </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {otherSupplements.length === 0 && (
+            <div className="col-span-full p-6 rounded-2xl bg-dark-850 border border-dashed border-slate-700 text-center text-xs text-slate-500">
+              Nenhum outro suplemento cadastrado. Clique em "Novo Suplemento".
+            </div>
+          )}
           {otherSupplements.map((supp) => (
             <div
               key={supp.id}
@@ -185,14 +203,29 @@ export const SupplementsView: React.FC<SupplementsViewProps> = ({
                 )}
               </div>
 
-              <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
-                <span className="text-xs text-slate-400">Estoque: <strong className="text-white">{supp.current_stock_doses} {supp.unit}</strong></span>
-                <button
-                  onClick={() => onTakeDose(supp.id)}
-                  className="px-2.5 py-1 rounded-lg bg-dark-800 hover:bg-dark-700 text-xs font-semibold text-slate-200"
-                >
-                  Tomar Dose
-                </button>
+              <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs text-slate-400">Estoque: <strong className="text-white">{supp.current_stock_doses} {supp.unit}</strong></span>
+                  {supp.current_stock_doses <= supp.min_stock_alert && (
+                    <span className="ml-2 text-[10px] font-bold uppercase text-rose-400">Estoque baixo</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => onDeleteSupplement(supp.id)}
+                    title="Excluir suplemento"
+                    aria-label={`Excluir ${supp.name}`}
+                    className="p-1.5 rounded-lg bg-dark-800 text-rose-400 hover:bg-rose-500/20 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => onTakeDose(supp.id)}
+                    className="px-2.5 py-1 rounded-lg bg-dark-800 hover:bg-dark-700 text-xs font-semibold text-slate-200"
+                  >
+                    Tomar Dose
+                  </button>
+                </div>
               </div>
             </div>
           ))}
@@ -272,9 +305,13 @@ export const SupplementsView: React.FC<SupplementsViewProps> = ({
                   id="isCustom"
                   checked={isCustom}
                   onChange={(e) => setIsCustom(e.target.checked)}
+                  disabled={!!customBlend}
                   className="rounded text-amber-500 bg-dark-800"
                 />
-                <label htmlFor="isCustom" className="text-slate-300">É a Mistura Personalizada exclusiva?</label>
+                <label htmlFor="isCustom" className="text-slate-300">
+                  É a Mistura Personalizada exclusiva?
+                  {customBlend && <span className="block text-[11px] text-slate-500">Já existe uma mistura cadastrada. Exclua-a para criar outra.</span>}
+                </label>
               </div>
 
               <div className="pt-2 flex gap-2">
