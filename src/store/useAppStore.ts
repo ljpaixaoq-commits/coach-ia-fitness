@@ -85,6 +85,7 @@ export type NavTab =
   | 'photos'
   | 'goals'
   | 'calendar'
+  | 'reports'
   | 'profile'
   | 'professor'
   | 'admin';
@@ -812,6 +813,7 @@ export function useAppStore() {
   const userInjuries = injuries.filter(i => i.profile_id === activeProfile.id);
   const userGoals = goals.filter(g => g.profile_id === activeProfile.id);
   const userHealthMetrics = healthMetrics.filter(h => h.profile_id === activeProfile.id);
+  const userWaterLogs = waterLogs.filter(w => w.profile_id === activeProfile.id);
   const userPhotos = photos.filter(p => p.profile_id === activeProfile.id);
   const userMessages = messages.filter(m => m.profile_id === activeProfile.id);
 
@@ -1645,6 +1647,7 @@ export function useAppStore() {
     activeWorkout,
     setActiveWorkout,
     workoutLogs: userWorkoutLogs,
+    allWorkoutLogs: workoutLogs,
     lastWorkoutLog,
     workoutResult,
     confirmWorkoutResult,
@@ -1665,6 +1668,8 @@ export function useAppStore() {
     stopCardioTimer,
     meals: todayMeals,
     allMeals: meals,
+    waterLogs: userWaterLogs,
+    allWaterLogs: waterLogs,
     todayCalories,
     todayProtein,
     todayCarbs,
@@ -1679,6 +1684,7 @@ export function useAppStore() {
     deleteSupplementEntry,
     takeSupplementDose,
     healthMetrics: userHealthMetrics,
+    allHealthMetrics: healthMetrics,
     addHealthMetric,
     injuries: userInjuries,
     addInjuryLog,

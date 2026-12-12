@@ -18,6 +18,7 @@ import { HealthView } from './views/HealthView';
 import { PhotosView } from './views/PhotosView';
 import { GoalsView } from './views/GoalsView';
 import { CalendarView } from './views/CalendarView';
+import { ReportsView } from './views/ReportsView';
 import { ProfileView } from './views/ProfileView';
 import { AuthView } from './views/AuthView';
 import { AdminUsersView } from './views/AdminUsersView';
@@ -30,6 +31,7 @@ import {
   Camera,
   Target,
   CalendarDays,
+  BarChart3,
   User,
   ShieldCheck,
   GraduationCap,
@@ -237,6 +239,20 @@ export function App() {
             <CalendarView />
           )}
 
+          {store.activeTab === 'reports' && (
+            <ReportsView
+              profile={store.activeProfile}
+              profiles={store.profiles}
+              students={store.students}
+              isProfessor={store.currentUser?.role === 'professor'}
+              workouts={store.allWorkouts}
+              workoutLogs={store.allWorkoutLogs}
+              meals={store.allMeals}
+              waterLogs={store.allWaterLogs}
+              healthMetrics={store.allHealthMetrics}
+            />
+          )}
+
           {store.activeTab === 'profile' && (
             <ProfileView activeProfile={store.activeProfile} onUpdate={store.updateProfile} />
           )}
@@ -342,6 +358,14 @@ export function App() {
               >
                 <CalendarDays className="w-4 h-4 text-indigo-400" />
                 <span>CalendÃ¡rio</span>
+              </button>
+
+              <button
+                onClick={() => { store.setActiveTab('reports'); setIsMobileMenuOpen(false); }}
+                className="p-3 rounded-xl bg-dark-850 border border-line flex items-center space-x-2 text-content-secondary"
+              >
+                <BarChart3 className="w-4 h-4 text-cyan-400" />
+                <span>Relatórios</span>
               </button>
 
               <button

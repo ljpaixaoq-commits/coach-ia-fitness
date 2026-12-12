@@ -54,6 +54,7 @@ export const Header: React.FC<HeaderProps> = ({
             {activeTab === 'photos' && 'Linha do Tempo Visual'}
             {activeTab === 'goals' && 'Metas & Hábitos'}
             {activeTab === 'calendar' && 'Calendário de Consistência'}
+            {activeTab === 'reports' && 'Relatórios do Período'}
             {activeTab === 'profile' && 'Perfil'}
             {activeTab === 'professor' && 'Meus Alunos & Montagem de Treinos'}
           </p>
