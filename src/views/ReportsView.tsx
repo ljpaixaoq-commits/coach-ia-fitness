@@ -46,7 +46,16 @@ interface ReportsViewProps {
   healthMetrics: HealthMetric[];
 }
 
-type PeriodOption = 7 | 30 | 90;
+type PeriodPreset = 7 | 30 | 90 | 'custom';
+
+interface DateRange {
+  startStr: string;
+  endStr: string;
+  days: number;
+}
+
+// Limite do período personalizado para manter o processamento leve.
+const MAX_CUSTOM_DAYS = 180;
 
 interface ReportData {
   workouts: Workout[];
@@ -81,13 +90,17 @@ const parseTargetReps = (target: string): number => {
 const estimate1RM = (weight: number, reps: number) =>
   reps > 0 ? weight * (1 + reps / 30) : weight;
 
-const getPeriodBounds = (period: number) => {
+const diffDaysInclusive = (startStr: string, endStr: string) => {
+  const s = new Date(`${startStr}T00:00:00`).getTime();
+  const e = new Date(`${endStr}T00:00:00`).getTime();
+  return Math.floor((e - s) / DAY_MS) + 1;
+};
+
+const getPresetRange = (days: number): DateRange => {
   const end = new Date();
-  end.setHours(23, 59, 59, 999);
   const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - (period - 1));
-  return { start, end, startStr: toDateStr(start), endStr: toDateStr(end) };
+  start.setDate(start.getDate() - (days - 1));
+  return { startStr: toDateStr(start), endStr: toDateStr(end), days };
 };
 
 const tooltipStyle: React.CSSProperties = {
@@ -98,8 +111,10 @@ const tooltipStyle: React.CSSProperties = {
   color: 'var(--color-content-primary)'
 };
 
-function buildDetailedReport(target: Profile, data: ReportData, period: number) {
-  const { start, startStr, endStr } = getPeriodBounds(period);
+function buildDetailedReport(target: Profile, data: ReportData, range: DateRange) {
+  const start = new Date(`${range.startStr}T00:00:00`);
+  const startStr = range.startStr;
+  const endStr = range.endStr;
   const inRange = (day: string) => day >= startStr && day <= endStr;
 
   const profileMeals = data.meals.filter((m) => m.profile_id === target.id);
@@ -129,7 +144,7 @@ function buildDetailedReport(target: Profile, data: ReportData, period: number) 
   const totalVolume = logs.reduce((acc, l) => acc + (l.total_volume_kg || 0), 0);
   const totalDuration = logs.reduce((acc, l) => acc + (l.duration_seconds || 0), 0);
   const totalCaloriesBurned = logs.reduce((acc, l) => acc + (l.calories_burned || 0), 0);
-  const frequencyPerWeek = period > 0 ? logs.length / (period / 7) : 0;
+  const frequencyPerWeek = range.days > 0 ? logs.length / (range.days / 7) : 0;
 
   const calorieDays = Object.values(dayCalories);
   const avgCalories = calorieDays.length ? calorieDays.reduce((a, b) => a + b, 0) / calorieDays.length : 0;
@@ -149,7 +164,7 @@ function buildDetailedReport(target: Profile, data: ReportData, period: number) 
   const weightDelta =
     weightStart != null && weightEnd != null && metricsInRange.length > 1 ? weightEnd - weightStart : undefined;
 
-  const numWeeks = Math.ceil(period / 7);
+  const numWeeks = Math.ceil(range.days / 7);
   const weekIndex = (day: string) => {
     const d = new Date(`${day}T00:00:00`).getTime();
     return Math.floor((d - start.getTime()) / (7 * DAY_MS));
@@ -281,8 +296,9 @@ function buildDetailedReport(target: Profile, data: ReportData, period: number) 
   };
 }
 
-function buildStudentSummary(student: Profile, data: ReportData, period: number) {
-  const { startStr, endStr } = getPeriodBounds(period);
+function buildStudentSummary(student: Profile, data: ReportData, range: DateRange) {
+  const startStr = range.startStr;
+  const endStr = range.endStr;
   const inRange = (day: string) => day >= startStr && day <= endStr;
 
   const logsInPeriod = data.workoutLogs.filter(
@@ -297,7 +313,7 @@ function buildStudentSummary(student: Profile, data: ReportData, period: number)
   const active = daysSinceLast != null && daysSinceLast <= 7;
 
   const totalVolume = logsInPeriod.reduce((acc, l) => acc + (l.total_volume_kg || 0), 0);
-  const frequencyPerWeek = period > 0 ? logsInPeriod.length / (period / 7) : 0;
+  const frequencyPerWeek = range.days > 0 ? logsInPeriod.length / (range.days / 7) : 0;
 
   const mealDays: Record<string, number> = {};
   data.meals
@@ -344,9 +360,41 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   waterLogs,
   healthMetrics
 }) => {
-  const [period, setPeriod] = useState<PeriodOption>(30);
+  const [preset, setPreset] = useState<PeriodPreset>(30);
   const [selection, setSelection] = useState<string>(isProfessor && students.length ? 'all' : profile.id);
   const [muscleFilter, setMuscleFilter] = useState<string>('all');
+
+  const todayStr = toDateStr(new Date());
+  const defaultStartStr = toDateStr(new Date(Date.now() - 29 * DAY_MS));
+  const [customStart, setCustomStart] = useState<string>(defaultStartStr);
+  const [customEnd, setCustomEnd] = useState<string>(todayStr);
+
+  const range = useMemo<DateRange>(() => {
+    if (preset === 'custom') {
+      let startStr = customStart || defaultStartStr;
+      let endStr = customEnd || todayStr;
+      if (startStr > endStr) [startStr, endStr] = [endStr, startStr];
+      let days = diffDaysInclusive(startStr, endStr);
+      if (days > MAX_CUSTOM_DAYS) {
+        const e = new Date(`${endStr}T00:00:00`);
+        const s = new Date(e);
+        s.setDate(s.getDate() - (MAX_CUSTOM_DAYS - 1));
+        startStr = toDateStr(s);
+        days = MAX_CUSTOM_DAYS;
+      }
+      return { startStr, endStr, days };
+    }
+    return getPresetRange(preset);
+  }, [preset, customStart, customEnd, defaultStartStr, todayStr]);
+
+  const requestedDays =
+    customStart && customEnd
+      ? diffDaysInclusive(
+          customStart <= customEnd ? customStart : customEnd,
+          customStart <= customEnd ? customEnd : customStart
+        )
+      : 0;
+  const exceededLimit = preset === 'custom' && requestedDays > MAX_CUSTOM_DAYS;
 
   const data: ReportData = useMemo(
     () => ({ workouts, workoutLogs, meals, waterLogs, healthMetrics }),
@@ -367,13 +415,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   }, [effectiveSelection, profile, students, profiles]);
 
   const report = useMemo(
-    () => (targetProfile ? buildDetailedReport(targetProfile, data, period) : null),
-    [targetProfile, data, period]
+    () => (targetProfile ? buildDetailedReport(targetProfile, data, range) : null),
+    [targetProfile, data, range]
   );
 
   const summaries = useMemo(
-    () => (isProfessor && students.length ? students.map((s) => buildStudentSummary(s, data, period)) : []),
-    [isProfessor, students, data, period]
+    () => (isProfessor && students.length ? students.map((s) => buildStudentSummary(s, data, range)) : []),
+    [isProfessor, students, data, range]
   );
 
   const consolidated = useMemo(() => {
@@ -400,7 +448,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   useEffect(() => {
     setMuscleFilter('all');
-  }, [effectiveSelection, period]);
+  }, [effectiveSelection, range.startStr, range.endStr]);
 
   const targetName = targetProfile ? targetProfile.nickname || targetProfile.name : '';
   const weightGoodWhenNegative = targetProfile?.fitness_goal === 'lose_weight';
@@ -437,7 +485,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       doc.setFontSize(11);
       doc.setFont('helvetica', 'normal');
       write(`Professor: ${profile.nickname || profile.name}`);
-      write(`Período: ${period} dias`, 12);
+      write(`Período: ${fmtDateBR(range.startStr)} a ${fmtDateBR(range.endStr)} (${range.days} dias)`, 12);
       doc.setDrawColor(200);
       doc.line(14, y - 4, 196, y - 4);
       y += 4;
@@ -453,7 +501,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             )}/sem | ${s.totalVolume.toLocaleString('pt-BR')} kg | ${s.active ? 'Ativo' : 'Inativo'}`
           );
         });
-      doc.save(`relatorio-alunos-${period}d.pdf`);
+      doc.save(`relatorio-alunos-${range.days}d.pdf`);
       return;
     }
 
@@ -465,7 +513,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     doc.setFontSize(11);
     doc.setFont('helvetica', 'normal');
     write(targetName);
-    write(`Período: ${fmtDateBR(report.startStr)} a ${fmtDateBR(report.endStr)} (${period} dias)`, 12);
+    write(`Período: ${fmtDateBR(report.startStr)} a ${fmtDateBR(report.endStr)} (${range.days} dias)`, 12);
 
     doc.setDrawColor(200);
     doc.line(14, y - 4, 196, y - 4);
@@ -500,13 +548,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       write(`${p.exercise} (${p.muscleGroup}): ${p.bestWeight} kg - 1RM est. ${p.estimated1RM} kg`);
     });
 
-    doc.save(`relatorio-${targetName.replace(/\s+/g, '-').toLowerCase()}-${period}d.pdf`);
+    doc.save(`relatorio-${targetName.replace(/\s+/g, '-').toLowerCase()}-${range.days}d.pdf`);
   };
 
-  const periodButtons: { value: PeriodOption; label: string }[] = [
+  const periodButtons: { value: PeriodPreset; label: string }[] = [
     { value: 7, label: '7 dias' },
     { value: 30, label: '30 dias' },
-    { value: 90, label: '90 dias' }
+    { value: 90, label: '90 dias' },
+    { value: 'custom', label: 'Personalizado' }
   ];
 
   const muscleOptions = report
@@ -532,9 +581,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             {periodButtons.map((opt) => (
               <button
                 key={opt.value}
-                onClick={() => setPeriod(opt.value)}
+                onClick={() => setPreset(opt.value)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                  period === opt.value
+                  preset === opt.value
                     ? 'bg-cyan-600 text-white shadow-glow-blue'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
@@ -554,7 +603,48 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
       </div>
 
-      {/* Professor: seletor de escopo */}
+      {/* Período personalizado */}
+      {preset === 'custom' && (
+        <div className="glass-card rounded-2xl p-4 border border-slate-800 flex flex-col sm:flex-row sm:items-end gap-3">
+          <div className="flex items-center space-x-2 text-xs font-bold text-slate-300 sm:pb-2">
+            <CalendarRange className="w-4 h-4 text-cyan-400" />
+            <span>Datas</span>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">De</label>
+            <input
+              type="date"
+              value={customStart}
+              max={customEnd || todayStr}
+              onChange={(e) => setCustomStart(e.target.value)}
+              className="bg-dark-850 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Até</label>
+            <input
+              type="date"
+              value={customEnd}
+              min={customStart || undefined}
+              max={todayStr}
+              onChange={(e) => setCustomEnd(e.target.value)}
+              className="bg-dark-850 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+            />
+          </div>
+          <div className="text-[11px] text-slate-400 sm:pb-2 sm:ml-auto text-right">
+            {exceededLimit ? (
+              <span className="text-amber-400 font-semibold">
+                Período máximo de {MAX_CUSTOM_DAYS} dias — ajustado para {fmtDateBR(range.startStr)} a{' '}
+                {fmtDateBR(range.endStr)}.
+              </span>
+            ) : (
+              <span>
+                {range.days} dia(s) selecionado(s) · limite de {MAX_CUSTOM_DAYS}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
       {isProfessor && students.length > 0 && (
         <div className="glass-card rounded-2xl p-4 border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-3">
           <div className="flex items-center space-x-2 text-xs font-bold text-slate-300">
@@ -581,7 +671,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <CalendarRange className="w-4 h-4 text-cyan-400" />
         <span>
           {isConsolidated
-            ? `Últimos ${period} dias — ${students.length} aluno(s)`
+            ? `${fmtDateBR(range.startStr)} — ${fmtDateBR(range.endStr)} · ${students.length} aluno(s)`
             : report
               ? `${fmtDateBR(report.startStr)} — ${fmtDateBR(report.endStr)} · ${targetName}`
               : ''}
