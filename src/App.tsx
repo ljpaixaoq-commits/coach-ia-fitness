@@ -144,7 +144,7 @@ export function App() {
               onUpdateWeight={store.updateExerciseWeight}
               onUpdateSetWeight={store.updateSetWeight}
               onUpdateDuration={store.updateExerciseDuration}
-              onUpdateVideo={store.updateExerciseVideo}
+              onUpdateVideos={store.updateExerciseVideos}
               onStartRestTimer={store.startRestTimer}
               cardioTimer={store.cardioTimer}
               cardioRemaining={store.cardioRemaining}

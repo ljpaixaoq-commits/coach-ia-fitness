@@ -1085,13 +1085,16 @@ export function useAppStore() {
     );
   };
 
-  const updateExerciseVideo = (workoutId: string, exerciseId: string, videoUrl: string) => {
+  const updateExerciseVideos = (workoutId: string, exerciseId: string, videoUrls: string[]) => {
+    const cleanUrls = videoUrls.map(url => url.trim()).filter(Boolean).slice(0, 3);
     setWorkouts(prev =>
       prev.map(w => {
         if (w.id !== workoutId || !w.exercises) return w;
 
         const updatedEx = w.exercises.map(ex =>
-          ex.id === exerciseId ? { ...ex, video_url: videoUrl || undefined } : ex
+          ex.id === exerciseId
+            ? { ...ex, video_urls: cleanUrls.length ? cleanUrls : undefined, video_url: cleanUrls[0] }
+            : ex
         );
 
         const updated = { ...w, exercises: updatedEx };
@@ -1651,7 +1654,7 @@ export function useAppStore() {
     updateSetWeight,
     updateExerciseWeight,
     updateExerciseDuration,
-    updateExerciseVideo,
+    updateExerciseVideos,
     isResting,
     restTimeRemaining,
     startRestTimer,

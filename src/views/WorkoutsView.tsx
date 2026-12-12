@@ -23,6 +23,7 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { getExerciseVideoOptions } from '../lib/exercise-videos';
 
 interface WorkoutsViewProps {
   workouts: Workout[];
@@ -34,7 +35,7 @@ interface WorkoutsViewProps {
   onUpdateWeight: (workoutId: string, exerciseId: string, newWeightKg: number) => void;
   onUpdateSetWeight: (workoutId: string, exerciseId: string, setNumber: number, newWeightKg: number) => void;
   onUpdateDuration: (workoutId: string, exerciseId: string, newDurationMin: number) => void;
-  onUpdateVideo: (workoutId: string, exerciseId: string, videoUrl: string) => void;
+  onUpdateVideos: (workoutId: string, exerciseId: string, videoUrls: string[]) => void;
   onStartRestTimer: (seconds: number) => void;
   cardioTimer: { workoutId: string; exerciseId: string; endsAt: number } | null;
   cardioRemaining: number | null;
@@ -54,7 +55,7 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
   onUpdateWeight,
   onUpdateSetWeight,
   onUpdateDuration,
-  onUpdateVideo,
+  onUpdateVideos,
   onStartRestTimer,
   cardioTimer,
   cardioRemaining,
@@ -67,13 +68,14 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
     workouts[0]?.id || ''
   );
   const [activeVideoModal, setActiveVideoModal] = useState<WorkoutExercise | null>(null);
+  const [activeVideoIndex, setActiveVideoIndex] = useState(0);
   const [tempWeights, setTempWeights] = useState<Record<string, string>>({});
   const [editingSetWeightKey, setEditingSetWeightKey] = useState<string | null>(null);
   const [tempSetWeight, setTempSetWeight] = useState<string>('');
   const [editingDurationExId, setEditingDurationExId] = useState<string | null>(null);
   const [tempDuration, setTempDuration] = useState<string>('');
   const [editingVideoExId, setEditingVideoExId] = useState<string | null>(null);
-  const [tempVideoUrl, setTempVideoUrl] = useState<string>('');
+  const [tempVideoUrls, setTempVideoUrls] = useState<string[]>(['', '', '']);
   const [showPendingFinalize, setShowPendingFinalize] = useState(false);
 
   const getWorkoutTabLabel = (w: Workout, index: number): string => {
@@ -195,6 +197,33 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
       onToggleWorkout(currentWorkout.id);
     }
   };
+
+  const openVideoModal = (ex: WorkoutExercise, index = 0) => {
+    const count = getExerciseVideoOptions(ex).length;
+    setActiveVideoIndex(count > 0 ? Math.min(index, count - 1) : 0);
+    setActiveVideoModal(ex);
+  };
+
+  const openVideoEditor = (ex: WorkoutExercise) => {
+    if (editingVideoExId === ex.id) {
+      setEditingVideoExId(null);
+      return;
+    }
+    const options = getExerciseVideoOptions(ex).map(option => option.url);
+    setTempVideoUrls([options[0] || '', options[1] || '', options[2] || '']);
+    setEditingVideoExId(ex.id);
+  };
+
+  const handleSaveVideos = (workoutId: string, exerciseId: string) => {
+    onUpdateVideos(workoutId, exerciseId, tempVideoUrls);
+    setEditingVideoExId(null);
+  };
+
+  const activeVideoOptions = activeVideoModal ? getExerciseVideoOptions(activeVideoModal) : [];
+  const activeVideoSafeIndex = activeVideoOptions.length
+    ? Math.min(activeVideoIndex, activeVideoOptions.length - 1)
+    : 0;
+  const activeVideoUrl = activeVideoOptions[activeVideoSafeIndex]?.url;
 
   const getYoutubeEmbedUrl = (url?: string) => {
     if (!url) return null;
@@ -343,6 +372,7 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
           {currentWorkout?.exercises?.map((ex, idx) => {
             const isCardio = ex.exercise_type === 'cardio';
             const isCardioRunning = isCardio && cardioTimer?.exerciseId === ex.id;
+            const videoOptions = getExerciseVideoOptions(ex);
 
             return (
               <div
@@ -401,30 +431,23 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
 
                   {/* Video and Rest Timer Buttons */}
                   <div className="flex flex-wrap items-center gap-2 sm:justify-end shrink-0">
-                    {ex.video_url && (
+                    {videoOptions.length > 0 && (
                       <button
-                        onClick={() => setActiveVideoModal(ex)}
+                        onClick={() => openVideoModal(ex)}
                         className="px-3 py-1.5 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/30 text-purple-300 text-xs font-bold flex items-center space-x-1.5 transition-all shadow-glow-violet"
-                        title="Ver vídeo demonstrativo do exercício"
+                        title={`Ver ${videoOptions.length} vídeo(s) e variações do exercício`}
                       >
                         <Video className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">Ver Vídeo</span>
+                        <span>{videoOptions.length > 1 ? `Vídeos (${videoOptions.length})` : 'Ver Vídeo'}</span>
                       </button>
                     )}
 
                     <button
-                      onClick={() => {
-                        if (editingVideoExId === ex.id) {
-                          setEditingVideoExId(null);
-                        } else {
-                          setEditingVideoExId(ex.id);
-                          setTempVideoUrl(ex.video_url || '');
-                        }
-                      }}
+                      onClick={() => openVideoEditor(ex)}
                       className="p-1.5 rounded-xl bg-dark-850 hover:bg-dark-800 border border-slate-700 text-slate-400 hover:text-blue-300 text-xs font-bold flex items-center space-x-1 transition-all"
-                      title={ex.video_url ? 'Editar vídeo demonstrativo' : 'Adicionar vídeo demonstrativo'}
+                      title="Editar vídeos do exercício (até 3)"
                     >
-                      {ex.video_url
+                      {videoOptions.length > 0
                         ? <Pencil className="w-3.5 h-3.5" />
                         : <LinkIcon className="w-3.5 h-3.5" />}
                     </button>
@@ -444,36 +467,51 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
 
                 {/* Video URL Editor */}
                 {editingVideoExId === ex.id && (
-                  <div className="mt-3 p-3 rounded-xl bg-dark-900 border border-slate-700 space-y-2">
+                  <div className="mt-3 p-3 rounded-xl bg-dark-900 border border-slate-700 space-y-3">
                     <div className="flex items-center space-x-1.5 text-[11px] font-bold text-slate-400">
                       <LinkIcon className="w-3.5 h-3.5 text-blue-400" />
-                      <span>Vídeo demonstrativo (cole um link do YouTube)</span>
+                      <span>Vídeos do exercício (até 3 opções de execução)</span>
                     </div>
-                    <div className="flex items-center space-x-2">
-                      <input
-                        type="text"
-                        value={tempVideoUrl}
-                        onChange={(e) => setTempVideoUrl(e.target.value)}
-                        placeholder="https://www.youtube.com/watch?v=..."
-                        className="flex-1 bg-dark-850 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-colors"
-                      />
+                    <div className="space-y-2">
+                      {tempVideoUrls.map((url, videoIndex) => (
+                        <div key={videoIndex} className="flex items-center space-x-2">
+                          <span className="w-20 shrink-0 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            {videoIndex === 0 ? 'Principal' : `Variação ${videoIndex + 1}`}
+                          </span>
+                          <input
+                            type="text"
+                            value={url}
+                            onChange={(e) => setTempVideoUrls(prev => prev.map((value, index) => index === videoIndex ? e.target.value : value))}
+                            placeholder="https://www.youtube.com/watch?v=..."
+                            className="min-w-0 flex-1 bg-dark-850 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-colors"
+                          />
+                          {url && (
+                            <button
+                              onClick={() => setTempVideoUrls(prev => prev.map((value, index) => index === videoIndex ? '' : value))}
+                              className="p-2 rounded-lg bg-dark-850 border border-slate-700 text-slate-400 hover:text-white"
+                              title="Limpar este vídeo"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2">
                       <button
-                        onClick={() => {
-                          onUpdateVideo(currentWorkout.id, ex.id, tempVideoUrl.trim());
-                          setEditingVideoExId(null);
-                        }}
+                        onClick={() => handleSaveVideos(currentWorkout.id, ex.id)}
                         className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center space-x-1"
-                        title="Salvar link do vídeo"
+                        title="Salvar vídeos do exercício"
                       >
                         <Check className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">Salvar</span>
+                        <span>Salvar vídeos</span>
                       </button>
                       <button
                         onClick={() => setEditingVideoExId(null)}
-                        className="p-2 rounded-lg bg-dark-850 border border-slate-700 text-slate-400 hover:text-white"
+                        className="px-3 py-2 rounded-lg bg-dark-850 border border-slate-700 text-slate-400 hover:text-white text-xs font-bold"
                         title="Cancelar"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        Cancelar
                       </button>
                     </div>
                   </div>
@@ -690,12 +728,37 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
               </button>
             </div>
 
+            {activeVideoOptions.length > 1 && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] text-slate-400">
+                  Escolha a forma de execução que melhor se adapta a você. Todas trabalham a mesma região.
+                </p>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {activeVideoOptions.map((option, optionIndex) => (
+                    <button
+                      key={`${option.url}-${optionIndex}`}
+                      onClick={() => setActiveVideoIndex(optionIndex)}
+                      className={`px-3 py-2 rounded-xl text-[11px] font-bold flex items-center space-x-1.5 whitespace-nowrap transition-all ${
+                        activeVideoSafeIndex === optionIndex
+                          ? 'bg-purple-600 text-white shadow-glow-violet'
+                          : 'bg-dark-850 border border-slate-700 text-slate-300 hover:bg-dark-800'
+                      }`}
+                    >
+                      <Video className="w-3.5 h-3.5" />
+                      <span>{option.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Video Player Embed */}
             <div className="aspect-video bg-black rounded-2xl overflow-hidden border border-slate-800 relative">
-              {getYoutubeEmbedUrl(activeVideoModal.video_url) ? (
+              {getYoutubeEmbedUrl(activeVideoUrl) ? (
                 <iframe
-                  src={getYoutubeEmbedUrl(activeVideoModal.video_url)!}
-                  title={activeVideoModal.name}
+                  key={activeVideoUrl}
+                  src={getYoutubeEmbedUrl(activeVideoUrl)!}
+                  title={`${activeVideoModal.name} - ${activeVideoOptions[activeVideoSafeIndex]?.label || 'vídeo'}`}
                   className="w-full h-full"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
@@ -717,9 +780,9 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
             )}
 
             <div className="flex gap-3">
-              {activeVideoModal.video_url && (
+              {activeVideoUrl && (
                 <a
-                  href={activeVideoModal.video_url}
+                  href={activeVideoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex-1 py-3 rounded-xl bg-dark-800 hover:bg-dark-750 text-slate-200 font-bold text-xs flex items-center justify-center space-x-2 border border-slate-700"

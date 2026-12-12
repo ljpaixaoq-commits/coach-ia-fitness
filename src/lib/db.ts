@@ -90,6 +90,7 @@ function mapWorkoutExercise(ex: any, setsData: any): WorkoutExercise {
     duration_minutes: ex.duracao_minutos,
     rest_time_seconds: ex.descanso_segundos || 90,
     video_url: ex.url_video,
+    video_urls: Array.isArray(ex.urls_video) ? ex.urls_video : undefined,
     video_gif_url: ex.url_video_gif,
     demo_instructions: ex.instrucoes_demonstracao,
     order_index: ex.ordem || 0,
@@ -423,12 +424,31 @@ function toWorkoutExerciseColumns(ex: WorkoutExercise): Record<string, any> {
     duracao_minutos: ex.duration_minutes,
     descanso_segundos: ex.rest_time_seconds,
     url_video: ex.video_url,
+    urls_video: ex.video_urls ?? null,
     url_video_gif: ex.video_gif_url,
     instrucoes_demonstracao: ex.demo_instructions,
     ordem: ex.order_index,
     concluido: ex.completed ?? false,
     dados_series: ex.sets_data ?? null
   };
+}
+
+async function upsertWorkoutExerciseRows(exercises: WorkoutExercise[]) {
+  if (!isSupabaseConfigured()) return null;
+  const rows = exercises.map(toWorkoutExerciseColumns);
+  const { error } = await supabase.from('treino_exercicios').upsert(rows, { onConflict: 'id' });
+  if (error && /urls_video/i.test(error.message)) {
+    const fallbackRows = rows.map(row => {
+      const copy = { ...row };
+      delete copy.urls_video;
+      return copy;
+    });
+    const { error: retryError } = await supabase.from('treino_exercicios').upsert(fallbackRows, { onConflict: 'id' });
+    if (retryError) console.error('Upsert treino_exercicios:', retryError);
+    return retryError;
+  }
+  if (error) console.error('Upsert treino_exercicios:', error);
+  return error;
 }
 
 function toWorkoutLogColumns(l: WorkoutLog): Record<string, any> {
@@ -667,10 +687,7 @@ export async function seedInitialData(data: AllData): Promise<boolean> {
     for (const w of data.workouts) {
       await supabase.from('treinos').upsert(toWorkoutColumns(w), { onConflict: 'id' });
       if (w.exercises?.length) {
-        await supabase.from('treino_exercicios').upsert(
-          w.exercises.map(ex => toWorkoutExerciseColumns(ex)),
-          { onConflict: 'id' }
-        );
+        await upsertWorkoutExerciseRows(w.exercises);
       }
     }
 
@@ -787,7 +804,7 @@ export function syncWorkout(w: Workout) {
 }
 
 export function syncWorkoutExercise(ex: WorkoutExercise) {
-  return upsert('treino_exercicios', toWorkoutExerciseColumns(ex));
+  return upsertWorkoutExerciseRows([ex]);
 }
 
 export function deleteWorkout(id: string) {

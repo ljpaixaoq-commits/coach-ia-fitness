@@ -70,6 +70,7 @@ export interface WorkoutExercise {
   duration_minutes?: number; // Para esteira, bike, escada
   rest_time_seconds: number;
   video_url?: string;
+  video_urls?: string[];
   video_gif_url?: string;
   demo_instructions?: string;
   order_index: number;

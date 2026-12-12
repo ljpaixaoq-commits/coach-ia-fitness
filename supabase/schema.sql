@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS treino_exercicios (
     peso_padrao_kg NUMERIC(6,2) DEFAULT 0,
     descanso_segundos INTEGER DEFAULT 90,
     url_video_gif TEXT,
+    urls_video TEXT[],
     url_video TEXT, -- link do vídeo de demonstração (YouTube ou próprio)
     instrucoes_demonstracao TEXT,
     ordem INTEGER DEFAULT 0,
