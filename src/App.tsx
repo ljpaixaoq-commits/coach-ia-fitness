@@ -219,7 +219,7 @@ export function App() {
             />
           )}
 
-          {store.activeTab === 'photos' && (
+          {store.activeTab === 'photos' && store.currentUser?.role === 'admin' && (
             <PhotosView
               photos={store.photos}
               profileId={store.activeProfile.id}
@@ -338,13 +338,15 @@ export function App() {
                 <span>SaÃºde</span>
               </button>
 
-              <button
-                onClick={() => { store.setActiveTab('photos'); setIsMobileMenuOpen(false); }}
-                className="p-3 rounded-xl bg-dark-850 border border-line flex items-center space-x-2 text-content-secondary"
-              >
-                <Camera className="w-4 h-4 text-purple-400" />
-                <span>Fotos Corporais</span>
-              </button>
+              {store.currentUser?.role === 'admin' && (
+                <button
+                  onClick={() => { store.setActiveTab('photos'); setIsMobileMenuOpen(false); }}
+                  className="p-3 rounded-xl bg-dark-850 border border-line flex items-center space-x-2 text-content-secondary"
+                >
+                  <Camera className="w-4 h-4 text-purple-400" />
+                  <span>Fotos Corporais</span>
+                </button>
+              )}
 
               <button
                 onClick={() => { store.setActiveTab('goals'); setIsMobileMenuOpen(false); }}

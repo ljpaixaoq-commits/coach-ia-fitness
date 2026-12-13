@@ -35,7 +35,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, isAdmi
     { id: 'nutrition', label: 'Alimentação', icon: UtensilsCrossed, badge: null },
     { id: 'supplements', label: 'Suplementos', icon: Pill, badge: null },
     { id: 'health', label: 'Saúde', icon: HeartPulse, badge: 'Atenção' },
-    { id: 'photos', label: 'Fotos Corporais', icon: Camera, badge: null },
+    ...(isAdmin ? [{ id: 'photos', label: 'Fotos Corporais', icon: Camera, badge: null }] : []),
     { id: 'goals', label: 'Metas', icon: Target, badge: null },
     { id: 'calendar', label: 'Calendário', icon: CalendarDays, badge: null },
     { id: 'profile', label: 'Perfil', icon: User, badge: null }
