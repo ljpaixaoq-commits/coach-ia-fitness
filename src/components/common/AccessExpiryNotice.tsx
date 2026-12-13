@@ -61,7 +61,7 @@ export const AccessExpiryNotice: React.FC<AccessExpiryNoticeProps> = ({ userId, 
           <p className="flex items-start space-x-2 leading-relaxed">
             <Phone className="w-3.5 h-3.5 mt-0.5 text-emerald-400 shrink-0" />
             <span>
-              Caso queira continuar utilizando o sistema por favor entrar em contato com o administrado através do
+              Caso queira continuar utilizando o sistema por favor entrar em contato com o administrador através do
               telefone: <strong className="text-emerald-300">(21)98898-1565</strong>
             </span>
           </p>
