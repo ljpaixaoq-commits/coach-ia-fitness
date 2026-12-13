@@ -829,13 +829,16 @@ export function useAppStore() {
     ? profiles.filter(p => p.professor_id === currentUser.profile_id)
     : [];
 
-  // Today's Date helpers
-  const todayStr = new Date().toISOString().split('T')[0];
+  // Today's Date helpers (comparação por dia local, não UTC)
+  const isSameLocalDay = (value: string) => {
+    const date = new Date(value);
+    return !isNaN(date.getTime()) && date.toDateString() === new Date().toDateString();
+  };
   const todayMeals = meals.filter(
-    m => m.profile_id === activeProfile.id && m.consumed_at.startsWith(todayStr)
+    m => m.profile_id === activeProfile.id && isSameLocalDay(m.consumed_at)
   );
   const todayWaterTotal = waterLogs
-    .filter(w => w.profile_id === activeProfile.id && w.logged_at.startsWith(todayStr))
+    .filter(w => w.profile_id === activeProfile.id && isSameLocalDay(w.logged_at))
     .reduce((acc, curr) => acc + curr.amount_ml, 0);
 
   // Nutrition Totals for Today
