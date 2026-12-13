@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Goal } from '../types';
-import { Target, Plus, CheckCircle2, Clock, Pencil, Trash2 } from 'lucide-react';
+import { Target, Plus, CheckCircle2, Clock, Pencil, Trash2, AlertTriangle } from 'lucide-react';
 
 interface GoalsViewProps {
   goals: Goal[];
@@ -27,6 +27,8 @@ const UNIT_BY_CATEGORY: Record<Goal['category'], string> = {
   nutrition: 'kcal'
 };
 
+const INTEGER_CATEGORIES: Goal['category'][] = ['workout_frequency', 'steps'];
+
 const STATUS_LABELS: Record<Goal['status'], string> = {
   in_progress: 'Em andamento',
   completed: 'Concluída',
@@ -39,26 +41,59 @@ const STATUS_STYLES: Record<Goal['status'], string> = {
   paused: 'bg-amber-500/20 text-amber-300 border-amber-500/30'
 };
 
+const STATUS_RANK: Record<Goal['status'], number> = { in_progress: 0, paused: 1, completed: 2 };
+
+const clampPct = (value: number): number => Math.min(100, Math.max(0, Math.round(value)));
+
+const parseLocalDate = (value?: string): Date | null => {
+  if (!value) return null;
+  const datePart = value.split('T')[0];
+  const [y, m, d] = datePart.split('-').map(Number);
+  if (!y || !m || !d) return null;
+  const date = new Date(y, m - 1, d);
+  return isNaN(date.getTime()) ? null : date;
+};
+
+const startOfToday = (): Date => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+};
+
+const daysUntil = (deadline?: string): number | null => {
+  const date = parseLocalDate(deadline);
+  if (!date) return null;
+  return Math.round((date.getTime() - startOfToday().getTime()) / 86400000);
+};
+
+const formatDateBR = (value?: string): string => {
+  const date = parseLocalDate(value);
+  return date ? date.toLocaleDateString('pt-BR') : value || '';
+};
+
+const formatValue = (value: number): string => {
+  if (!isFinite(value)) return '0';
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+};
+
 const calcProgress = (goal: Goal): number => {
   if (goal.status === 'completed') return 100;
 
-  const start = goal.start_value ?? goal.current_value;
   const current = goal.current_value;
   const target = goal.target_value;
+  if (!isFinite(current) || !isFinite(target)) return 0;
 
-  if (!isFinite(start) || !isFinite(current) || !isFinite(target)) return 0;
-
-  let pct: number;
-  if (target === start) {
-    pct = current >= target ? 100 : 0;
-  } else if (target < start) {
-    pct = ((start - current) / (start - target)) * 100;
-  } else {
-    pct = (current / target) * 100;
+  if (goal.category === 'weight') {
+    const start = goal.start_value;
+    if (start == null || !isFinite(start)) {
+      return current === target ? 100 : 0;
+    }
+    if (target === start) return current === target ? 100 : 0;
+    return clampPct(((start - current) / (start - target)) * 100);
   }
 
-  if (!isFinite(pct)) return 0;
-  return Math.min(100, Math.max(0, Math.round(pct)));
+  if (target <= 0) return current >= target ? 100 : 0;
+  return clampPct((current / target) * 100);
 };
 
 export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdateGoal, onDeleteGoal }) => {
@@ -69,39 +104,98 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdate
   const [targetVal, setTargetVal] = useState('');
   const [unit, setUnit] = useState('kg');
   const [deadline, setDeadline] = useState('');
+  const [createError, setCreateError] = useState('');
 
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
   const [editTitle, setEditTitle] = useState('');
+  const [editCategory, setEditCategory] = useState<Goal['category']>('weight');
   const [editCurrent, setEditCurrent] = useState('');
   const [editTarget, setEditTarget] = useState('');
   const [editUnit, setEditUnit] = useState('');
   const [editDeadline, setEditDeadline] = useState('');
   const [editStatus, setEditStatus] = useState<Goal['status']>('in_progress');
+  const [editError, setEditError] = useState('');
+
+  const summary = useMemo(() => {
+    const completed = goals.filter((g) => g.status === 'completed').length;
+    const inProgress = goals.filter((g) => g.status === 'in_progress').length;
+    const overdue = goals.filter((g) => {
+      if (g.status === 'completed') return false;
+      const days = daysUntil(g.deadline);
+      return days !== null && days < 0;
+    }).length;
+    return { total: goals.length, completed, inProgress, overdue };
+  }, [goals]);
+
+  const sortedGoals = useMemo(
+    () =>
+      goals.slice().sort((a, b) => {
+        const byStatus = STATUS_RANK[a.status] - STATUS_RANK[b.status];
+        if (byStatus !== 0) return byStatus;
+
+        const daysA = daysUntil(a.deadline);
+        const daysB = daysUntil(b.deadline);
+        if (daysA === null && daysB === null) return a.title.localeCompare(b.title);
+        if (daysA === null) return 1;
+        if (daysB === null) return -1;
+        return daysA - daysB;
+      }),
+    [goals]
+  );
 
   const handleCategoryChange = (value: Goal['category']) => {
     setCategory(value);
     setUnit(UNIT_BY_CATEGORY[value]);
   };
 
+  const handleEditCategoryChange = (value: Goal['category']) => {
+    setEditCategory(value);
+    setEditUnit(UNIT_BY_CATEGORY[value]);
+  };
+
+  const closeCreate = () => {
+    setIsModalOpen(false);
+    setCreateError('');
+  };
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title || !targetVal) return;
+    setCreateError('');
 
-    const current = parseFloat(currentVal) || 0;
+    const current = parseFloat(currentVal);
+    const target = parseFloat(targetVal);
+
+    if (!title.trim()) {
+      setCreateError('Informe o título da meta.');
+      return;
+    }
+    if (!isFinite(target) || target <= 0) {
+      setCreateError('Informe um valor alvo maior que zero.');
+      return;
+    }
+    if (category === 'weight' && (!isFinite(current) || current <= 0)) {
+      setCreateError('Informe o peso atual para acompanhar a meta.');
+      return;
+    }
+
+    const currentValue = isFinite(current) && current >= 0 ? current : 0;
 
     onAddGoal({
-      title,
+      title: title.trim(),
       category,
-      current_value: current,
-      target_value: parseFloat(targetVal),
-      unit,
+      current_value: currentValue,
+      target_value: target,
+      unit: unit.trim() || UNIT_BY_CATEGORY[category],
       deadline: deadline || undefined,
       status: 'in_progress',
-      start_value: current
+      start_value: currentValue
     });
 
     setIsModalOpen(false);
+    setCreateError('');
     setTitle('');
+    setCategory('weight');
+    setUnit(UNIT_BY_CATEGORY.weight);
     setCurrentVal('');
     setTargetVal('');
     setDeadline('');
@@ -110,32 +204,57 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdate
   const openEdit = (goal: Goal) => {
     setEditingGoal(goal);
     setEditTitle(goal.title);
+    setEditCategory(goal.category);
     setEditCurrent(String(goal.current_value));
     setEditTarget(String(goal.target_value));
     setEditUnit(goal.unit);
     setEditDeadline(goal.deadline ?? '');
     setEditStatus(goal.status);
+    setEditError('');
+  };
+
+  const closeEdit = () => {
+    setEditingGoal(null);
+    setEditError('');
   };
 
   const handleUpdate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingGoal || !editTitle || !editTarget) return;
+    if (!editingGoal) return;
+    setEditError('');
 
     const target = parseFloat(editTarget);
-    if (!isFinite(target)) return;
+    const current = parseFloat(editCurrent);
+
+    if (!editTitle.trim()) {
+      setEditError('Informe o título da meta.');
+      return;
+    }
+    if (!isFinite(target) || target <= 0) {
+      setEditError('Informe um valor alvo maior que zero.');
+      return;
+    }
+    if (editCategory === 'weight' && (!isFinite(current) || current <= 0)) {
+      setEditError('Informe o peso atual para acompanhar a meta.');
+      return;
+    }
+
+    const currentValue = editStatus === 'completed' ? target : isFinite(current) && current >= 0 ? current : 0;
 
     onUpdateGoal({
       ...editingGoal,
-      title: editTitle,
-      current_value: parseFloat(editCurrent) || 0,
+      title: editTitle.trim(),
+      category: editCategory,
+      current_value: currentValue,
       target_value: target,
-      unit: editUnit,
+      unit: editUnit.trim() || UNIT_BY_CATEGORY[editCategory],
       deadline: editDeadline || undefined,
       status: editStatus,
       start_value: editingGoal.start_value ?? editingGoal.current_value
     });
 
     setEditingGoal(null);
+    setEditError('');
   };
 
   const handleDelete = (goal: Goal) => {
@@ -153,6 +272,9 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdate
     });
   };
 
+  const createStep = INTEGER_CATEGORIES.includes(category) ? '1' : '0.1';
+  const editStep = INTEGER_CATEGORIES.includes(editCategory) ? '1' : '0.1';
+
   return (
     <div className="space-y-6 pb-16">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -167,13 +289,35 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdate
         </div>
 
         <button
-          onClick={() => setIsModalOpen(true)}
+          onClick={() => {
+            setIsModalOpen(true);
+            setCreateError('');
+          }}
           className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center space-x-2 shadow-glow-blue transition-all"
         >
           <Plus className="w-4 h-4" />
           <span>Nova Meta</span>
         </button>
       </div>
+
+      {goals.length > 0 && (
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="glass-card rounded-xl p-3 border border-slate-800">
+            <p className="text-[11px] text-slate-400">Em andamento</p>
+            <p className="text-xl font-black text-blue-400">{summary.inProgress}</p>
+          </div>
+          <div className="glass-card rounded-xl p-3 border border-slate-800">
+            <p className="text-[11px] text-slate-400">Concluídas</p>
+            <p className="text-xl font-black text-emerald-400">{summary.completed}</p>
+          </div>
+          <div className="glass-card rounded-xl p-3 border border-slate-800">
+            <p className="text-[11px] text-slate-400">Atrasadas</p>
+            <p className={`text-xl font-black ${summary.overdue > 0 ? 'text-rose-400' : 'text-slate-400'}`}>
+              {summary.overdue}
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {goals.length === 0 && (
@@ -182,12 +326,16 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdate
           </div>
         )}
 
-        {goals.map((goal) => {
+        {sortedGoals.map((goal) => {
           const pct = calcProgress(goal);
+          const days = daysUntil(goal.deadline);
+          const overdue = goal.status !== 'completed' && days !== null && days < 0;
           return (
             <div
               key={goal.id}
-              className="glass-card rounded-2xl p-5 border border-slate-800 space-y-3"
+              className={`glass-card rounded-2xl p-5 border space-y-3 ${
+                overdue ? 'border-rose-500/40' : 'border-slate-800'
+              }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -198,6 +346,11 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdate
                     <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${STATUS_STYLES[goal.status]}`}>
                       {STATUS_LABELS[goal.status]}
                     </span>
+                    {overdue && (
+                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                        Atrasada
+                      </span>
+                    )}
                   </div>
                   <h3 className="text-base font-bold text-white mt-1.5">{goal.title}</h3>
                 </div>
@@ -206,8 +359,12 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdate
 
               <div className="space-y-1 pt-1">
                 <div className="flex justify-between text-xs text-slate-400">
-                  <span>Atual: <strong className="text-white">{goal.current_value} {goal.unit}</strong></span>
-                  <span>Alvo: <strong className="text-blue-400">{goal.target_value} {goal.unit}</strong></span>
+                  <span>
+                    Atual: <strong className="text-white">{formatValue(goal.current_value)} {goal.unit}</strong>
+                  </span>
+                  <span>
+                    Alvo: <strong className="text-blue-400">{formatValue(goal.target_value)} {goal.unit}</strong>
+                  </span>
                 </div>
                 <div className="w-full h-2.5 bg-dark-850 rounded-full overflow-hidden">
                   <div
@@ -215,12 +372,22 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdate
                     style={{ width: `${pct}%` }}
                   ></div>
                 </div>
+                {goal.category === 'weight' && goal.start_value != null && (
+                  <div className="text-[11px] text-slate-500 pt-0.5">
+                    Início: <strong className="text-slate-400">{formatValue(goal.start_value)} {goal.unit}</strong>
+                  </div>
+                )}
               </div>
 
               {goal.deadline && (
-                <div className="text-[11px] text-slate-500 flex items-center space-x-1 pt-1">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>Prazo: {goal.deadline}</span>
+                <div className={`text-[11px] flex items-center space-x-1 pt-1 ${overdue ? 'text-rose-400' : 'text-slate-500'}`}>
+                  {overdue ? <AlertTriangle className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
+                  <span>Prazo: {formatDateBR(goal.deadline)}</span>
+                  {goal.status !== 'completed' && days !== null && (
+                    <span className="ml-auto font-semibold">
+                      {days < 0 ? `Vencido há ${Math.abs(days)}d` : days === 0 ? 'Vence hoje' : `Faltam ${days}d`}
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -257,10 +424,10 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdate
 
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-dark-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full space-y-4">
+          <div className="bg-dark-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-white">Criar Nova Meta</h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white">✕</button>
+              <button onClick={closeCreate} className="text-slate-400 hover:text-white">✕</button>
             </div>
 
             <form onSubmit={handleSave} className="space-y-3 text-xs">
@@ -307,13 +474,16 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdate
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-slate-400 block mb-1">Valor Atual</label>
+                  <label className="text-slate-400 block mb-1">
+                    Valor Atual{category === 'weight' ? '*' : ''}
+                  </label>
                   <input
                     type="number"
-                    step="0.1"
+                    step={createStep}
+                    min="0"
                     value={currentVal}
                     onChange={(e) => setCurrentVal(e.target.value)}
-                    placeholder="Ex: 84.5"
+                    placeholder={category === 'weight' ? 'Ex: 84.5' : 'Ex: 0'}
                     className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
                   />
                 </div>
@@ -321,7 +491,8 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdate
                   <label className="text-slate-400 block mb-1">Valor Alvo (Meta)*</label>
                   <input
                     type="number"
-                    step="0.1"
+                    step={createStep}
+                    min="0"
                     required
                     value={targetVal}
                     onChange={(e) => setTargetVal(e.target.value)}
@@ -341,10 +512,16 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdate
                 />
               </div>
 
+              {createError && (
+                <p className="text-[11px] text-rose-400" role="alert">
+                  {createError}
+                </p>
+              )}
+
               <div className="pt-2 flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={closeCreate}
                   className="flex-1 py-2.5 rounded-xl bg-dark-800 text-slate-300 font-bold"
                 >
                   Cancelar
@@ -363,10 +540,10 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdate
 
       {editingGoal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-dark-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full space-y-4">
+          <div className="bg-dark-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-white">Atualizar Meta</h3>
-              <button onClick={() => setEditingGoal(null)} className="text-slate-400 hover:text-white">✕</button>
+              <button onClick={closeEdit} className="text-slate-400 hover:text-white">✕</button>
             </div>
 
             <form onSubmit={handleUpdate} className="space-y-3 text-xs">
@@ -383,20 +560,56 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdate
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-slate-400 block mb-1">Valor Atual</label>
+                  <label className="text-slate-400 block mb-1">Categoria</label>
+                  <select
+                    value={editCategory}
+                    onChange={(e) => handleEditCategoryChange(e.target.value as Goal['category'])}
+                    aria-label="Categoria da meta"
+                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                  >
+                    <option value="weight">Peso</option>
+                    <option value="workout_frequency">Treinos/Semana</option>
+                    <option value="water">Água</option>
+                    <option value="sleep">Sono</option>
+                    <option value="steps">Passos</option>
+                    <option value="nutrition">Nutrição</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Status</label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as Goal['status'])}
+                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                  >
+                    <option value="in_progress">Em andamento</option>
+                    <option value="completed">Concluída</option>
+                    <option value="paused">Pausada</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-slate-400 block mb-1">
+                    Valor Atual{editCategory === 'weight' ? '*' : ''}
+                  </label>
                   <input
                     type="number"
-                    step="0.1"
+                    step={editStep}
+                    min="0"
                     value={editCurrent}
                     onChange={(e) => setEditCurrent(e.target.value)}
-                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                    disabled={editStatus === 'completed'}
+                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white disabled:opacity-60"
                   />
                 </div>
                 <div>
                   <label className="text-slate-400 block mb-1">Valor Alvo (Meta)*</label>
                   <input
                     type="number"
-                    step="0.1"
+                    step={editStep}
+                    min="0"
                     required
                     value={editTarget}
                     onChange={(e) => setEditTarget(e.target.value)}
@@ -416,33 +629,32 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ goals, onAddGoal, onUpdate
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Status</label>
-                  <select
-                    value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value as Goal['status'])}
+                  <label className="text-slate-400 block mb-1">Prazo (opcional)</label>
+                  <input
+                    type="date"
+                    value={editDeadline}
+                    onChange={(e) => setEditDeadline(e.target.value)}
                     className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
-                  >
-                    <option value="in_progress">Em andamento</option>
-                    <option value="completed">Concluída</option>
-                    <option value="paused">Pausada</option>
-                  </select>
+                  />
                 </div>
               </div>
 
-              <div>
-                <label className="text-slate-400 block mb-1">Prazo (opcional)</label>
-                <input
-                  type="date"
-                  value={editDeadline}
-                  onChange={(e) => setEditDeadline(e.target.value)}
-                  className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
-                />
-              </div>
+              {editStatus === 'completed' && (
+                <p className="text-[11px] text-emerald-300">
+                  Ao salvar como concluída, o valor atual será ajustado para o alvo.
+                </p>
+              )}
+
+              {editError && (
+                <p className="text-[11px] text-rose-400" role="alert">
+                  {editError}
+                </p>
+              )}
 
               <div className="pt-2 flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setEditingGoal(null)}
+                  onClick={closeEdit}
                   className="flex-1 py-2.5 rounded-xl bg-dark-800 text-slate-300 font-bold"
                 >
                   Cancelar
