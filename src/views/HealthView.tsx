@@ -58,12 +58,12 @@ const metricSummary = (m: HealthMetric): string[] => {
   const parts: string[] = [];
   if (m.weight_kg != null) parts.push(`Peso ${m.weight_kg} kg`);
   if (m.systolic_bp != null || m.diastolic_bp != null) {
-    parts.push(`PA ${m.systolic_bp ?? '—'}/${m.diastolic_bp ?? '—'} mmHg`);
+    parts.push(`Pressão arterial ${m.systolic_bp ?? '—'}/${m.diastolic_bp ?? '—'} mmHg`);
   }
   if (m.blood_glucose_mg_dl != null) parts.push(`Glicemia ${m.blood_glucose_mg_dl} mg/dL`);
-  if (m.heart_rate_bpm != null) parts.push(`FC ${m.heart_rate_bpm} bpm`);
+  if (m.heart_rate_bpm != null) parts.push(`Frequência cardíaca em repouso ${m.heart_rate_bpm} bpm`);
   if (m.sleep_hours != null) {
-    parts.push(`Sono ${m.sleep_hours} h${m.sleep_quality != null ? ` (q${m.sleep_quality}/5)` : ''}`);
+    parts.push(`Sono ${m.sleep_hours} h${m.sleep_quality != null ? ` (qualidade ${m.sleep_quality}/5)` : ''}`);
   } else if (m.sleep_quality != null) {
     parts.push(`Qualidade do sono ${m.sleep_quality}/5`);
   }
@@ -300,6 +300,10 @@ export const HealthView: React.FC<HealthViewProps> = ({
       setVitalsError('Horas de sono deve estar entre 0 e 24.');
       return;
     }
+    if (heartRate && (parseInt(heartRate, 10) < 20 || parseInt(heartRate, 10) > 300)) {
+      setVitalsError('A frequência cardíaca deve estar entre 20 e 300 bpm.');
+      return;
+    }
     if (sleepQuality && (parseInt(sleepQuality, 10) < 1 || parseInt(sleepQuality, 10) > 5)) {
       setVitalsError('A qualidade do sono deve estar entre 1 e 5.');
       return;
@@ -477,7 +481,7 @@ export const HealthView: React.FC<HealthViewProps> = ({
         </div>
 
         <div className="glass-card p-4 rounded-2xl space-y-1">
-          <div className="text-xs text-slate-400">Frequência Cardíaca Repouso</div>
+          <div className="text-xs text-slate-400">Frequência Cardíaca de Repouso</div>
           <div className="text-xl font-extrabold text-white">
             {latestHeartRate != null ? `${latestHeartRate} bpm` : '—'}
           </div>
@@ -817,7 +821,7 @@ export const HealthView: React.FC<HealthViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">FC Repouso (bpm)</label>
+                  <label className="text-slate-400 block mb-1">Frequência Cardíaca de Repouso (bpm)</label>
                   <input
                     type="number"
                     min="0"
@@ -826,6 +830,9 @@ export const HealthView: React.FC<HealthViewProps> = ({
                     placeholder="Ex: 60"
                     className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
                   />
+                  <p className="text-[10px] text-slate-500 mt-1">
+                    Batimentos por minuto em repouso (sentado, após ~5 min de descanso).
+                  </p>
                 </div>
               </div>
 
