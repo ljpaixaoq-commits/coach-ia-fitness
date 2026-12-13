@@ -214,8 +214,11 @@ export function App() {
               injuries={store.injuries}
               healthMetrics={store.healthMetrics}
               onUpdatePainLevel={store.updateInjuryPainLevel}
+              onUpdateInjury={store.updateInjury}
               onAddInjury={store.addInjuryLog}
+              onDeleteInjury={store.deleteInjury}
               onAddMetric={store.addHealthMetric}
+              onDeleteMetric={store.deleteHealthMetricEntry}
             />
           )}
 

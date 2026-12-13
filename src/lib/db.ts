@@ -906,9 +906,17 @@ export function syncHealthMetric(h: HealthMetric) {
   insert('metricas_saude', toHealthMetricColumns(h));
 }
 
+export async function deleteHealthMetric(id: string) {
+  return remove('metricas_saude', id);
+}
+
 // ── Injury Sync ────────────────────────────────────────────────
 export function syncInjury(i: InjuryPainLog) {
   upsert('registro_lesoes', toInjuryColumns(i));
+}
+
+export async function deleteInjury(id: string) {
+  return remove('registro_lesoes', id);
 }
 
 // ── Photo Sync ─────────────────────────────────────────────────

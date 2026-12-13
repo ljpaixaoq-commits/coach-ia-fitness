@@ -40,7 +40,9 @@ import {
   syncSupplement,
   deleteSupplement,
   syncHealthMetric,
+  deleteHealthMetric as deleteHealthMetricDb,
   syncInjury,
+  deleteInjury as deleteInjuryDb,
   syncPhoto,
   deleteEvolutionPhoto,
   syncGoal,
@@ -1225,6 +1227,21 @@ export function useAppStore() {
     );
   };
 
+  const updateInjury = (injury: InjuryPainLog) => {
+    setInjuries(prev => prev.map(i => (i.id === injury.id ? injury : i)));
+    syncInjury(injury);
+  };
+
+  const deleteInjury = (injuryId: string) => {
+    setInjuries(prev => prev.filter(i => i.id !== injuryId));
+    deleteInjuryDb(injuryId);
+  };
+
+  const deleteHealthMetricEntry = (metricId: string) => {
+    setHealthMetrics(prev => prev.filter(m => m.id !== metricId));
+    deleteHealthMetricDb(metricId);
+  };
+
   // Photos Actions
   const addPhoto = (photo: Omit<EvolutionPhoto, 'id' | 'profile_id'>) => {
     const newPhoto: EvolutionPhoto = {
@@ -1700,6 +1717,9 @@ export function useAppStore() {
     injuries: userInjuries,
     addInjuryLog,
     updateInjuryPainLevel,
+    updateInjury,
+    deleteInjury,
+    deleteHealthMetricEntry,
     photos: userPhotos,
     addPhoto,
     deletePhoto,
