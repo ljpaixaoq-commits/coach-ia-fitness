@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, CalendarClock, X } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Phone, X } from 'lucide-react';
 import { formatAccessDate, getAccessWarningMessage, todayDateOnly } from '../../lib/access';
 
 interface AccessExpiryNoticeProps {
@@ -57,8 +57,18 @@ export const AccessExpiryNotice: React.FC<AccessExpiryNoticeProps> = ({ userId, 
 
         <p className="mt-4 text-sm leading-relaxed text-slate-300">{message}</p>
 
-        <div className="mt-4 rounded-xl border border-slate-700 bg-dark-850 p-3 text-xs text-slate-400">
-          Para continuar usando o aplicativo depois do prazo, solicite a liberação ao administrador. Este aviso será exibido novamente amanhã.
+        <div className="mt-4 rounded-xl border border-slate-700 bg-dark-850 p-3 text-xs text-slate-400 space-y-2">
+          <p className="flex items-start space-x-2 leading-relaxed">
+            <Phone className="w-3.5 h-3.5 mt-0.5 text-emerald-400 shrink-0" />
+            <span>
+              Caso queira continuar utilizando o sistema por favor entrar em contato com o administrado através do
+              telefone: <strong className="text-emerald-300">(21)98898-1565</strong>
+            </span>
+          </p>
+          <p>
+            Para continuar usando o aplicativo depois do prazo, solicite a liberação ao administrador. Este aviso será
+            exibido novamente amanhã.
+          </p>
         </div>
 
         <button
