@@ -206,6 +206,7 @@ export function App() {
               supplements={store.supplements}
               onTakeDose={store.takeSupplementDose}
               onAddSupplement={store.addSupplement}
+              onUpdateSupplement={store.updateSupplement}
               onDeleteSupplement={store.deleteSupplementEntry}
             />
           )}

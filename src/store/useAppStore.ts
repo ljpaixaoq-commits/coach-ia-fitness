@@ -1182,10 +1182,16 @@ export function useAppStore() {
     deleteSupplement(suppId);
   };
 
+  const updateSupplement = (supp: Supplement) => {
+    setSupplements(prev => prev.map(s => (s.id === supp.id ? supp : s)));
+    syncSupplement(supp);
+  };
+
   const takeSupplementDose = (suppId: string) => {
     setSupplements(prev =>
       prev.map(s => {
         if (s.id === suppId) {
+          if (s.current_stock_doses <= 0) return s;
           const updated = { ...s, current_stock_doses: Math.max(0, s.current_stock_doses - 1) };
           syncSupplement(updated);
           return updated;
@@ -1732,6 +1738,7 @@ export function useAppStore() {
     allSupplements: supplements,
     addSupplement,
     deleteSupplementEntry,
+    updateSupplement,
     takeSupplementDose,
     healthMetrics: userHealthMetrics,
     allHealthMetrics: healthMetrics,

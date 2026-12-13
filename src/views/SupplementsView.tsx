@@ -7,58 +7,137 @@ import {
   Plus,
   CheckCircle2,
   Clock,
-  Package,
   Layers,
-  Trash2
+  Trash2,
+  Pencil
 } from 'lucide-react';
 
 interface SupplementsViewProps {
   supplements: Supplement[];
   onTakeDose: (id: string) => void;
   onAddSupplement: (supp: Omit<Supplement, 'id' | 'profile_id'>) => void;
+  onUpdateSupplement: (supp: Supplement) => void;
   onDeleteSupplement: (id: string) => void;
 }
+
+const unitOf = (supp: Supplement): string => supp.unit || 'doses';
+const isLowStock = (supp: Supplement): boolean => supp.current_stock_doses <= supp.min_stock_alert;
+const isEmptyStock = (supp: Supplement): boolean => supp.current_stock_doses <= 0;
 
 export const SupplementsView: React.FC<SupplementsViewProps> = ({
   supplements,
   onTakeDose,
   onAddSupplement,
+  onUpdateSupplement,
   onDeleteSupplement
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Supplement | null>(null);
   const [name, setName] = useState('');
   const [dosage, setDosage] = useState('');
   const [recipe, setRecipe] = useState('');
   const [time, setTime] = useState('');
   const [stock, setStock] = useState('30');
+  const [minStock, setMinStock] = useState('7');
+  const [unit, setUnit] = useState('doses');
+  const [notes, setNotes] = useState('');
   const [isCustom, setIsCustom] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const customBlend = supplements.find((s) => s.is_custom_blend);
   const otherSupplements = supplements.filter((s) => !s.is_custom_blend);
+  const lowStockCount = supplements.filter(isLowStock).length;
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name || !dosage) return;
-
-    onAddSupplement({
-      name,
-      dosage,
-      recipe_formula: recipe || undefined,
-      recommended_time: time || 'Horário habitual',
-      current_stock_doses: parseInt(stock, 10) || 30,
-      min_stock_alert: 7,
-      unit: 'doses',
-      is_custom_blend: isCustom && !customBlend,
-      is_active: true
-    });
-
-    setIsModalOpen(false);
+  const openCreate = () => {
+    setEditing(null);
     setName('');
     setDosage('');
     setRecipe('');
     setTime('');
     setStock('30');
+    setMinStock('7');
+    setUnit('doses');
+    setNotes('');
     setIsCustom(false);
+    setFormError('');
+    setIsModalOpen(true);
+  };
+
+  const openEdit = (supp: Supplement) => {
+    setEditing(supp);
+    setName(supp.name);
+    setDosage(supp.dosage);
+    setRecipe(supp.recipe_formula || '');
+    setTime(supp.recommended_time === 'Horário habitual' ? '' : supp.recommended_time);
+    setStock(String(supp.current_stock_doses));
+    setMinStock(String(supp.min_stock_alert));
+    setUnit(unitOf(supp));
+    setNotes(supp.notes || '');
+    setIsCustom(supp.is_custom_blend);
+    setFormError('');
+    setIsModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setEditing(null);
+    setFormError('');
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+
+    const trimmedName = name.trim();
+    const trimmedDosage = dosage.trim();
+    if (!trimmedName) {
+      setFormError('Informe o nome do suplemento.');
+      return;
+    }
+    if (!trimmedDosage) {
+      setFormError('Informe a dosagem diária.');
+      return;
+    }
+
+    const stockNum = Number(stock);
+    if (!Number.isInteger(stockNum) || stockNum < 0 || stockNum > 100000) {
+      setFormError('O estoque deve ser um número inteiro entre 0 e 100.000.');
+      return;
+    }
+
+    const minStockNum = Number(minStock);
+    if (!Number.isInteger(minStockNum) || minStockNum < 0 || minStockNum > 100000) {
+      setFormError('O estoque mínimo de alerta deve ser um inteiro entre 0 e 100.000.');
+      return;
+    }
+
+    const payload: Omit<Supplement, 'id' | 'profile_id'> = {
+      name: trimmedName,
+      dosage: trimmedDosage,
+      recipe_formula: recipe.trim() || undefined,
+      recommended_time: time.trim() || 'Horário habitual',
+      current_stock_doses: stockNum,
+      min_stock_alert: minStockNum,
+      unit: unit.trim() || 'doses',
+      notes: notes.trim() || undefined,
+      is_custom_blend: editing ? editing.is_custom_blend : isCustom && !customBlend,
+      is_active: editing ? editing.is_active : true
+    };
+
+    if (editing) {
+      onUpdateSupplement({ ...editing, ...payload });
+    } else {
+      onAddSupplement(payload);
+    }
+
+    closeModal();
+  };
+
+  const handleDelete = (supp: Supplement) => {
+    if (window.confirm(`Excluir "${supp.name}"?`)) {
+      onDeleteSupplement(supp.id);
+      if (editing?.id === supp.id) closeModal();
+    }
   };
 
   return (
@@ -73,10 +152,15 @@ export const SupplementsView: React.FC<SupplementsViewProps> = ({
           <p className="text-xs text-slate-400">
             Fórmula manipulada sob medida, controle de estoque inteligente e vitaminas.
           </p>
+          {lowStockCount > 0 && (
+            <p className="text-[11px] text-rose-400 font-semibold mt-1">
+              {lowStockCount} suplemento(s) com estoque baixo.
+            </p>
+          )}
         </div>
 
         <button
-          onClick={() => setIsModalOpen(true)}
+          onClick={openCreate}
           className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center space-x-2 shadow-glow-amber transition-all"
         >
           <Plus className="w-4 h-4" />
@@ -106,10 +190,18 @@ export const SupplementsView: React.FC<SupplementsViewProps> = ({
               </div>
             </div>
 
-            {/* Action Take Dose */}
+            {/* Actions */}
             <div className="flex items-center gap-2">
               <button
-                onClick={() => onDeleteSupplement(customBlend.id)}
+                onClick={() => openEdit(customBlend)}
+                title="Editar suplemento"
+                aria-label="Editar mistura personalizada"
+                className="p-2 rounded-xl bg-dark-800 text-slate-300 hover:bg-dark-700 transition-colors"
+              >
+                <Pencil className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => handleDelete(customBlend)}
                 title="Excluir suplemento"
                 aria-label="Excluir mistura personalizada"
                 className="p-2 rounded-xl bg-dark-800 text-rose-400 hover:bg-rose-500/20 transition-colors"
@@ -118,10 +210,12 @@ export const SupplementsView: React.FC<SupplementsViewProps> = ({
               </button>
               <button
                 onClick={() => onTakeDose(customBlend.id)}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-bold text-xs flex items-center space-x-2 shadow-lg transition-all"
+                disabled={isEmptyStock(customBlend)}
+                title={isEmptyStock(customBlend) ? 'Sem estoque' : 'Registrar dose ingerida'}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs flex items-center space-x-2 shadow-lg transition-all"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Registrar Dose Ingerida</span>
+                <span>{isEmptyStock(customBlend) ? 'Sem Estoque' : 'Registrar Dose Ingerida'}</span>
               </button>
             </div>
           </div>
@@ -136,21 +230,33 @@ export const SupplementsView: React.FC<SupplementsViewProps> = ({
               <span className="text-amber-400">{customBlend.dosage}</span>
             </div>
             <p className="text-xs text-slate-300 font-mono leading-relaxed bg-dark-900 p-3 rounded-lg border border-slate-800">
-              {customBlend.recipe_formula || 'Creatina 5g + Beta-Alanina 3g + L-Citrulina 6g + Cafeína 200mg + Taurina 1g'}
+              {customBlend.recipe_formula || 'Nenhuma composição detalhada informada.'}
             </p>
+            {customBlend.notes && (
+              <p className="text-[11px] text-slate-400 italic">{customBlend.notes}</p>
+            )}
           </div>
 
           {/* Estoque & Alertas */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
             <div className="p-3 rounded-xl bg-dark-850 border border-slate-800 space-y-1">
               <div className="text-slate-400">Estoque Atual</div>
-              <div className="text-lg font-black text-white">{customBlend.current_stock_doses} doses</div>
-              <div className="text-[11px] text-slate-500">Suficiente para ~{customBlend.current_stock_doses} dias</div>
+              <div className="text-lg font-black text-white">
+                {customBlend.current_stock_doses} {unitOf(customBlend)}
+              </div>
+              <div className="text-[11px] text-slate-500">
+                Alerta a partir de {customBlend.min_stock_alert} {unitOf(customBlend)}
+              </div>
             </div>
 
             <div className="p-3 rounded-xl bg-dark-850 border border-slate-800 space-y-1">
               <div className="text-slate-400">Status de Reposição</div>
-              {customBlend.current_stock_doses <= customBlend.min_stock_alert ? (
+              {isEmptyStock(customBlend) ? (
+                <div className="text-rose-400 font-bold flex items-center space-x-1">
+                  <AlertTriangle className="w-4 h-4" />
+                  <span>Sem estoque! Pedir nova receita</span>
+                </div>
+              ) : isLowStock(customBlend) ? (
                 <div className="text-rose-400 font-bold flex items-center space-x-1">
                   <AlertTriangle className="w-4 h-4" />
                   <span>Estoque Baixo! Pedir nova receita</span>
@@ -165,8 +271,8 @@ export const SupplementsView: React.FC<SupplementsViewProps> = ({
 
             <div className="p-3 rounded-xl bg-dark-850 border border-slate-800 space-y-1">
               <div className="text-slate-400">Alerta de Consumo</div>
-              <div className="text-amber-300 font-semibold">Tomar 30min pré-treino</div>
-              <div className="text-[11px] text-slate-500">Potencializa vasodilatação e foco</div>
+              <div className="text-amber-300 font-semibold">Tomar {customBlend.recommended_time}</div>
+              <div className="text-[11px] text-slate-500">Dosagem: {customBlend.dosage}</div>
             </div>
           </div>
         </div>
@@ -201,18 +307,33 @@ export const SupplementsView: React.FC<SupplementsViewProps> = ({
                 {supp.recipe_formula && (
                   <p className="text-[11px] text-slate-400 italic">{supp.recipe_formula}</p>
                 )}
+                {supp.notes && (
+                  <p className="text-[11px] text-slate-500">{supp.notes}</p>
+                )}
               </div>
 
               <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
                 <div>
-                  <span className="text-xs text-slate-400">Estoque: <strong className="text-white">{supp.current_stock_doses} {supp.unit}</strong></span>
-                  {supp.current_stock_doses <= supp.min_stock_alert && (
+                  <span className="text-xs text-slate-400">
+                    Estoque: <strong className="text-white">{supp.current_stock_doses} {unitOf(supp)}</strong>
+                  </span>
+                  {isEmptyStock(supp) ? (
+                    <span className="ml-2 text-[10px] font-bold uppercase text-rose-400">Sem estoque</span>
+                  ) : isLowStock(supp) ? (
                     <span className="ml-2 text-[10px] font-bold uppercase text-rose-400">Estoque baixo</span>
-                  )}
+                  ) : null}
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
-                    onClick={() => onDeleteSupplement(supp.id)}
+                    onClick={() => openEdit(supp)}
+                    title="Editar suplemento"
+                    aria-label={`Editar ${supp.name}`}
+                    className="p-1.5 rounded-lg bg-dark-800 text-slate-300 hover:bg-dark-700 transition-colors"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => handleDelete(supp)}
                     title="Excluir suplemento"
                     aria-label={`Excluir ${supp.name}`}
                     className="p-1.5 rounded-lg bg-dark-800 text-rose-400 hover:bg-rose-500/20 transition-colors"
@@ -221,7 +342,9 @@ export const SupplementsView: React.FC<SupplementsViewProps> = ({
                   </button>
                   <button
                     onClick={() => onTakeDose(supp.id)}
-                    className="px-2.5 py-1 rounded-lg bg-dark-800 hover:bg-dark-700 text-xs font-semibold text-slate-200"
+                    disabled={isEmptyStock(supp)}
+                    title={isEmptyStock(supp) ? 'Sem estoque' : 'Registrar dose ingerida'}
+                    className="px-2.5 py-1 rounded-lg bg-dark-800 hover:bg-dark-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-slate-200"
                   >
                     Tomar Dose
                   </button>
@@ -232,13 +355,15 @@ export const SupplementsView: React.FC<SupplementsViewProps> = ({
         </div>
       </div>
 
-      {/* Modal Add Supplement */}
+      {/* Modal Add/Edit Supplement */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-dark-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full space-y-4">
+          <div className="bg-dark-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-white">Adicionar Suplemento</h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white">✕</button>
+              <h3 className="text-base font-bold text-white">
+                {editing ? 'Editar Suplemento' : 'Adicionar Suplemento'}
+              </h3>
+              <button onClick={closeModal} className="text-slate-400 hover:text-white" aria-label="Fechar">✕</button>
             </div>
 
             <form onSubmit={handleSave} className="space-y-3 text-xs">
@@ -289,35 +414,83 @@ export const SupplementsView: React.FC<SupplementsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Estoque Inicial (doses)</label>
+                  <label className="text-slate-400 block mb-1">Unidade</label>
                   <input
-                    type="number"
-                    value={stock}
-                    onChange={(e) => setStock(e.target.value)}
+                    type="text"
+                    value={unit}
+                    onChange={(e) => setUnit(e.target.value)}
+                    placeholder="Ex: cápsulas, doses"
                     className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center space-x-2 pt-1">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-slate-400 block mb-1">Estoque Atual</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={stock}
+                    onChange={(e) => setStock(e.target.value)}
+                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Alerta de Estoque Mín.</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={minStock}
+                    onChange={(e) => setMinStock(e.target.value)}
+                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-slate-400 block mb-1">Observações</label>
+                <textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Ex: Absorção otimizada com a refeição"
+                  rows={2}
+                  className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                />
+              </div>
+
+              <div className="flex items-start space-x-2 pt-1">
                 <input
                   type="checkbox"
                   id="isCustom"
                   checked={isCustom}
                   onChange={(e) => setIsCustom(e.target.checked)}
-                  disabled={!!customBlend}
-                  className="rounded text-amber-500 bg-dark-800"
+                  disabled={!!editing || !!customBlend}
+                  className="mt-0.5 rounded text-amber-500 bg-dark-800"
                 />
                 <label htmlFor="isCustom" className="text-slate-300">
                   É a Mistura Personalizada exclusiva?
-                  {customBlend && <span className="block text-[11px] text-slate-500">Já existe uma mistura cadastrada. Exclua-a para criar outra.</span>}
+                  {editing && (
+                    <span className="block text-[11px] text-slate-500">O tipo (exclusiva/normal) não pode ser alterado ao editar.</span>
+                  )}
+                  {!editing && customBlend && (
+                    <span className="block text-[11px] text-slate-500">Já existe uma mistura cadastrada. Exclua-a para criar outra.</span>
+                  )}
                 </label>
               </div>
+
+              {formError && (
+                <p className="text-[11px] text-rose-400" role="alert">
+                  {formError}
+                </p>
+              )}
 
               <div className="pt-2 flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={closeModal}
                   className="flex-1 py-2.5 rounded-xl bg-dark-800 text-slate-300 font-bold"
                 >
                   Cancelar
