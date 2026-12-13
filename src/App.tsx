@@ -182,6 +182,7 @@ export function App() {
               profile={store.activeProfile}
               healthMetrics={store.healthMetrics}
               onAddMetric={store.addHealthMetric}
+              onDeleteMetric={store.deleteHealthMetricEntry}
             />
           )}
 

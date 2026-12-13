@@ -1199,10 +1199,16 @@ export function useAppStore() {
       id: `hm-${Date.now()}`,
       profile_id: activeProfile.id
     };
-    setHealthMetrics(prev => [...prev, newMetric]);
+    const nextMetrics = [...healthMetrics, newMetric];
+    setHealthMetrics(nextMetrics);
     syncHealthMetric(newMetric);
     if (metric.weight_kg) {
-      updateProfile({ ...activeProfile, current_weight: metric.weight_kg });
+      const latestWeight = nextMetrics
+        .filter(m => m.weight_kg != null)
+        .reduce((acc, m) => ((m.measured_at || '') > (acc.measured_at || '') ? m : acc), newMetric);
+      if (latestWeight.weight_kg != null) {
+        updateProfile({ ...activeProfile, current_weight: latestWeight.weight_kg });
+      }
     }
   };
 
@@ -1238,8 +1244,21 @@ export function useAppStore() {
   };
 
   const deleteHealthMetricEntry = (metricId: string) => {
-    setHealthMetrics(prev => prev.filter(m => m.id !== metricId));
+    const target = healthMetrics.find(m => m.id === metricId);
+    const nextMetrics = healthMetrics.filter(m => m.id !== metricId);
+    setHealthMetrics(nextMetrics);
     deleteHealthMetricDb(metricId);
+    if (target?.weight_kg != null) {
+      const latestWeight = nextMetrics
+        .filter(m => m.weight_kg != null)
+        .reduce<HealthMetric | null>(
+          (acc, m) => (!acc || (m.measured_at || '') > (acc.measured_at || '') ? m : acc),
+          null
+        );
+      if (latestWeight?.weight_kg != null) {
+        updateProfile({ ...activeProfile, current_weight: latestWeight.weight_kg });
+      }
+    }
   };
 
   // Photos Actions
