@@ -1,6 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { hashPassword, verifyPassword, onlyDigits, isValidCPF } from './auth';
-import { compressImageFile } from './image';
+import { compressImageFile, fileToDataUrl } from './image';
 import { sanitizeCoachMessage } from './ai-coach';
 import { DEFAULT_ACCESS_DAYS, addDaysToToday, isAccessExpired } from './access';
 import {
@@ -785,6 +785,47 @@ export async function updateProfileAvatarUrl(profileId: string, url: string): Pr
   if (!isSupabaseConfigured()) return;
   const { error } = await supabase.from('perfis').update({ url_avatar: url }).eq('id', profileId);
   if (error) throw new Error('Erro ao salvar foto: ' + error.message);
+}
+
+// ── Evolution Photos Storage (bucket `fotos`) ──────────────────
+export const PHOTO_BUCKET = 'fotos';
+
+export async function uploadEvolutionPhoto(file: File, profileId: string): Promise<string> {
+  const optimized = await compressImageFile(file, 900, 0.82);
+
+  if (!isSupabaseConfigured()) {
+    return fileToDataUrl(optimized);
+  }
+
+  const ext = (optimized.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+  const path = `${profileId}/${Date.now()}.${ext}`;
+  const { error } = await supabase.storage
+    .from(PHOTO_BUCKET)
+    .upload(path, optimized, { upsert: false, contentType: optimized.type || 'image/jpeg' });
+
+  if (error) {
+    return fileToDataUrl(optimized);
+  }
+
+  const { data } = supabase.storage.from(PHOTO_BUCKET).getPublicUrl(path);
+  return data.publicUrl;
+}
+
+export function evolutionPhotoStoragePath(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const marker = `/storage/v1/object/public/${PHOTO_BUCKET}/`;
+  const idx = url.indexOf(marker);
+  return idx === -1 ? null : url.slice(idx + marker.length).split('?')[0];
+}
+
+export async function deleteEvolutionPhoto(photo: EvolutionPhoto): Promise<void> {
+  if (isSupabaseConfigured()) {
+    const path = evolutionPhotoStoragePath(photo.photo_url);
+    if (path) {
+      await supabase.storage.from(PHOTO_BUCKET).remove([path]);
+    }
+  }
+  await remove('fotos_evolucao', photo.id);
 }
 
 export async function getProfileProfessorId(profileId: string): Promise<string | null> {

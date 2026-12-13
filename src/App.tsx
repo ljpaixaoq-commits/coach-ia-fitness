@@ -222,7 +222,9 @@ export function App() {
           {store.activeTab === 'photos' && (
             <PhotosView
               photos={store.photos}
+              profileId={store.activeProfile.id}
               onAddPhoto={store.addPhoto}
+              onDeletePhoto={store.deletePhoto}
             />
           )}
 

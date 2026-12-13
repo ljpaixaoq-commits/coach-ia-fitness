@@ -42,6 +42,7 @@ import {
   syncHealthMetric,
   syncInjury,
   syncPhoto,
+  deleteEvolutionPhoto,
   syncGoal,
   deleteGoal,
   syncMessage,
@@ -626,7 +627,11 @@ export function useAppStore() {
   }, [injuries]);
 
   useEffect(() => {
-    localStorage.setItem('coach_photos', JSON.stringify(photos));
+    try {
+      localStorage.setItem('coach_photos', JSON.stringify(photos));
+    } catch (e) {
+      console.warn('Não foi possível salvar as fotos no armazenamento local', e);
+    }
   }, [photos]);
 
   useEffect(() => {
@@ -1231,6 +1236,12 @@ export function useAppStore() {
     syncPhoto(newPhoto);
   };
 
+  const deletePhoto = (photoId: string) => {
+    const target = photos.find(p => p.id === photoId);
+    setPhotos(prev => prev.filter(p => p.id !== photoId));
+    if (target) deleteEvolutionPhoto(target);
+  };
+
   // Goals Actions
   const addGoal = (goal: Omit<Goal, 'id' | 'profile_id'>) => {
     const newGoal: Goal = {
@@ -1691,6 +1702,7 @@ export function useAppStore() {
     updateInjuryPainLevel,
     photos: userPhotos,
     addPhoto,
+    deletePhoto,
     goals: userGoals,
     addGoal,
     updateGoal,
