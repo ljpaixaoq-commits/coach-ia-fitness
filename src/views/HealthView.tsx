@@ -62,7 +62,11 @@ const metricSummary = (m: HealthMetric): string[] => {
   }
   if (m.blood_glucose_mg_dl != null) parts.push(`Glicemia ${m.blood_glucose_mg_dl} mg/dL`);
   if (m.heart_rate_bpm != null) parts.push(`FC ${m.heart_rate_bpm} bpm`);
-  if (m.sleep_hours != null) parts.push(`Sono ${m.sleep_hours} h`);
+  if (m.sleep_hours != null) {
+    parts.push(`Sono ${m.sleep_hours} h${m.sleep_quality != null ? ` (q${m.sleep_quality}/5)` : ''}`);
+  } else if (m.sleep_quality != null) {
+    parts.push(`Qualidade do sono ${m.sleep_quality}/5`);
+  }
   if (m.energy_level != null) parts.push(`Energia ${m.energy_level}/10`);
   return parts;
 };
@@ -130,6 +134,7 @@ export const HealthView: React.FC<HealthViewProps> = ({
   const [glucose, setGlucose] = useState('');
   const [heartRate, setHeartRate] = useState('');
   const [sleepHours, setSleepHours] = useState('');
+  const [sleepQuality, setSleepQuality] = useState('');
   const [energy, setEnergy] = useState('');
   const [vitalsNotes, setVitalsNotes] = useState('');
   const [vitalsError, setVitalsError] = useState('');
@@ -151,6 +156,7 @@ export const HealthView: React.FC<HealthViewProps> = ({
   const latestGlucose = sortedMetrics.find((m) => m.blood_glucose_mg_dl != null)?.blood_glucose_mg_dl;
   const latestHeartRate = sortedMetrics.find((m) => m.heart_rate_bpm != null)?.heart_rate_bpm;
   const latestSleep = sortedMetrics.find((m) => m.sleep_hours != null)?.sleep_hours;
+  const latestSleepQuality = sortedMetrics.find((m) => m.sleep_quality != null)?.sleep_quality;
   const latestEnergy = sortedMetrics.find((m) => m.energy_level != null)?.energy_level;
 
   const bpLabel =
@@ -284,7 +290,7 @@ export const HealthView: React.FC<HealthViewProps> = ({
     e.preventDefault();
     setVitalsError('');
 
-    const hasAny = systolic || diastolic || glucose || heartRate || sleepHours || energy || vitalsNotes;
+    const hasAny = systolic || diastolic || glucose || heartRate || sleepHours || sleepQuality || energy || vitalsNotes;
     if (!hasAny) {
       setVitalsError('Preencha ao menos um campo.');
       return;
@@ -292,6 +298,10 @@ export const HealthView: React.FC<HealthViewProps> = ({
 
     if (sleepHours && (parseFloat(sleepHours) < 0 || parseFloat(sleepHours) > 24)) {
       setVitalsError('Horas de sono deve estar entre 0 e 24.');
+      return;
+    }
+    if (sleepQuality && (parseInt(sleepQuality, 10) < 1 || parseInt(sleepQuality, 10) > 5)) {
+      setVitalsError('A qualidade do sono deve estar entre 1 e 5.');
       return;
     }
     if (energy && (parseInt(energy, 10) < 0 || parseInt(energy, 10) > 10)) {
@@ -306,6 +316,7 @@ export const HealthView: React.FC<HealthViewProps> = ({
       heart_rate_bpm: heartRate ? parseInt(heartRate, 10) : undefined,
       blood_glucose_mg_dl: glucose ? parseFloat(glucose) : undefined,
       sleep_hours: sleepHours ? parseFloat(sleepHours) : undefined,
+      sleep_quality: sleepQuality ? parseInt(sleepQuality, 10) : undefined,
       energy_level: energy ? parseInt(energy, 10) : undefined,
       notes: vitalsNotes.trim() || undefined
     });
@@ -317,6 +328,7 @@ export const HealthView: React.FC<HealthViewProps> = ({
     setGlucose('');
     setHeartRate('');
     setSleepHours('');
+    setSleepQuality('');
     setEnergy('');
     setVitalsNotes('');
     setVitalsError('');
@@ -479,7 +491,9 @@ export const HealthView: React.FC<HealthViewProps> = ({
             {latestEnergy != null && <span className="text-sm text-slate-400"> · {latestEnergy}/10</span>}
           </div>
           <div className="text-[11px] text-purple-300 font-semibold">
-            {latestSleep != null || latestEnergy != null ? 'Último registro' : 'Sem registro'}
+            {latestSleep != null || latestEnergy != null || latestSleepQuality != null
+              ? `Último registro${latestSleepQuality != null ? ` · qualidade ${latestSleepQuality}/5` : ''}`
+              : 'Sem registro'}
           </div>
         </div>
       </div>
@@ -815,9 +829,9 @@ export const HealthView: React.FC<HealthViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="text-slate-400 block mb-1">Horas de Sono</label>
+                  <label className="text-slate-400 block mb-1">Sono (h)</label>
                   <input
                     type="number"
                     step="0.5"
@@ -825,12 +839,25 @@ export const HealthView: React.FC<HealthViewProps> = ({
                     max="24"
                     value={sleepHours}
                     onChange={(e) => setSleepHours(e.target.value)}
-                    placeholder="Ex: 7.5"
+                    placeholder="7.5"
                     className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Energia (0 a 10)</label>
+                  <label className="text-slate-400 block mb-1">Qualidade (1-5)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="5"
+                    step="1"
+                    value={sleepQuality}
+                    onChange={(e) => setSleepQuality(e.target.value)}
+                    placeholder="Ex: 4"
+                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Energia (0-10)</label>
                   <input
                     type="number"
                     min="0"

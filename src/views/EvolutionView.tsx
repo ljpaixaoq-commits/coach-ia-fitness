@@ -45,9 +45,12 @@ const hasBodyData = (m: HealthMetric): boolean =>
   m.muscle_mass_kg != null ||
   m.chest_cm != null ||
   m.waist_cm != null ||
+  m.abdomen_cm != null ||
   m.hips_cm != null ||
   m.right_arm_cm != null ||
-  m.right_thigh_cm != null;
+  m.left_arm_cm != null ||
+  m.right_thigh_cm != null ||
+  m.left_thigh_cm != null;
 
 const calculateNavyBodyFat = ({
   gender,
@@ -109,10 +112,14 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
   const [newMuscle, setNewMuscle] = useState('');
   const [newChest, setNewChest] = useState('');
   const [newWaist, setNewWaist] = useState('');
+  const [newAbdomen, setNewAbdomen] = useState('');
   const [newArm, setNewArm] = useState('');
+  const [newLeftArm, setNewLeftArm] = useState('');
   const [newThigh, setNewThigh] = useState('');
+  const [newLeftThigh, setNewLeftThigh] = useState('');
   const [newNeck, setNewNeck] = useState('');
   const [newHip, setNewHip] = useState('');
+  const [newNotes, setNewNotes] = useState('');
   const [formError, setFormError] = useState('');
   const [formulaGender, setFormulaGender] = useState<'male' | 'female'>(
     profile.gender === 'female' ? 'female' : 'male'
@@ -185,6 +192,12 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
   });
   const estimatedBodyFat = navyResult.value;
 
+  const parsedWeight = newWeight ? parseFloat(newWeight) : NaN;
+  const effectiveFat = newFatPct ? parseFloat(newFatPct) : (estimatedBodyFat ?? profile.body_fat_percentage);
+  const estimatedMuscle = isFinite(parsedWeight) && parsedWeight > 0 && effectiveFat != null && effectiveFat > 0 && effectiveFat < 100
+    ? parseFloat((parsedWeight * (1 - effectiveFat / 100) * 0.92).toFixed(1))
+    : undefined;
+
   const closeModal = () => {
     setIsModalOpen(false);
     setFormError('');
@@ -217,6 +230,14 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
     const bmiCalculated = heightM > 0 ? parseFloat((weightNum / (heightM * heightM)).toFixed(1)) : undefined;
     const bodyFatValue = newFatPct ? parseFloat(newFatPct) : estimatedBodyFat;
 
+    if (newMuscle) {
+      const muscleNum = parseFloat(newMuscle);
+      if (!isFinite(muscleNum) || muscleNum < 0) {
+        setFormError('A massa muscular deve ser um número válido (em kg).');
+        return;
+      }
+    }
+
     if (!newFatPct && estimatedBodyFat == null) {
       const proceed = window.confirm(
         `Não foi possível calcular o % de gordura pela Fórmula da Marinha.\n\nMotivo: ${navyResult.issue ?? 'medidas inválidas.'}\n\nDeseja salvar o registro sem o % de gordura?`
@@ -229,12 +250,16 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
       weight_kg: weightNum,
       bmi: bmiCalculated,
       body_fat_pct: bodyFatValue,
-      muscle_mass_kg: newMuscle ? parseFloat(newMuscle) : undefined,
+      muscle_mass_kg: newMuscle ? parseFloat(newMuscle) : estimatedMuscle,
       chest_cm: newChest ? parseFloat(newChest) : undefined,
       waist_cm: newWaist ? parseFloat(newWaist) : undefined,
+      abdomen_cm: newAbdomen ? parseFloat(newAbdomen) : undefined,
       hips_cm: newHip ? parseFloat(newHip) : undefined,
       right_arm_cm: newArm ? parseFloat(newArm) : undefined,
-      right_thigh_cm: newThigh ? parseFloat(newThigh) : undefined
+      left_arm_cm: newLeftArm ? parseFloat(newLeftArm) : undefined,
+      right_thigh_cm: newThigh ? parseFloat(newThigh) : undefined,
+      left_thigh_cm: newLeftThigh ? parseFloat(newLeftThigh) : undefined,
+      notes: newNotes.trim() || undefined
     });
 
     setIsModalOpen(false);
@@ -244,10 +269,14 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
     setNewMuscle('');
     setNewChest('');
     setNewWaist('');
+    setNewAbdomen('');
     setNewArm('');
+    setNewLeftArm('');
     setNewThigh('');
+    setNewLeftThigh('');
     setNewNeck('');
     setNewHip('');
+    setNewNotes('');
     setFormError('');
     setFormulaGender(profile.gender === 'female' ? 'female' : 'male');
   };
@@ -400,29 +429,42 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
                 <th className="p-3">Gordura</th>
                 <th className="p-3">M. Magra</th>
                 <th className="p-3">Cintura</th>
+                <th className="p-3">Abdômen</th>
                 <th className="p-3">Tórax</th>
                 <th className="p-3">Braço D.</th>
+                <th className="p-3">Braço E.</th>
                 <th className="p-3">Coxa D.</th>
+                <th className="p-3">Coxa E.</th>
                 <th className="p-3 text-right">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800">
               {bodyMetrics.length === 0 && (
                 <tr>
-                  <td colSpan={10} className="p-4 text-center text-slate-500">Nenhum registro de medidas ainda.</td>
+                  <td colSpan={13} className="p-4 text-center text-slate-500">Nenhum registro de medidas ainda.</td>
                 </tr>
               )}
               {[...bodyMetrics].reverse().map((m) => (
                 <tr key={m.id} className="hover:bg-dark-850">
-                  <td className="p-3 font-semibold text-white">{formatDateBR(m.measured_at)}</td>
+                  <td className="p-3 font-semibold text-white">
+                    {formatDateBR(m.measured_at)}
+                    {m.notes && (
+                      <span className="block text-[10px] font-normal text-slate-500 max-w-[160px] truncate" title={m.notes}>
+                        {m.notes}
+                      </span>
+                    )}
+                  </td>
                   <td className="p-3 text-blue-400 font-bold">{fmtNum(m.weight_kg, ' kg')}</td>
                   <td className="p-3">{fmtNum(m.bmi)}</td>
                   <td className="p-3 text-amber-400">{fmtNum(m.body_fat_pct, '%')}</td>
                   <td className="p-3 text-purple-400">{fmtNum(m.muscle_mass_kg, ' kg')}</td>
                   <td className="p-3 text-emerald-400">{fmtNum(m.waist_cm, ' cm')}</td>
+                  <td className="p-3">{fmtNum(m.abdomen_cm, ' cm')}</td>
                   <td className="p-3">{fmtNum(m.chest_cm, ' cm')}</td>
                   <td className="p-3">{fmtNum(m.right_arm_cm, ' cm')}</td>
+                  <td className="p-3">{fmtNum(m.left_arm_cm, ' cm')}</td>
                   <td className="p-3">{fmtNum(m.right_thigh_cm, ' cm')}</td>
+                  <td className="p-3">{fmtNum(m.left_thigh_cm, ' cm')}</td>
                   <td className="p-3 text-right">
                     <button
                       onClick={() => handleDelete(m)}
@@ -523,9 +565,10 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
                     min="0"
                     value={newMuscle}
                     onChange={(e) => setNewMuscle(e.target.value)}
-                    placeholder="Ex: 64.0"
+                    placeholder={estimatedMuscle != null ? `Auto: ${estimatedMuscle} kg` : 'Ex: 64.0'}
                     className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
                   />
+                  <p className="text-[10px] text-slate-500 mt-1">Deixe vazio para estimar automaticamente.</p>
                 </div>
               </div>
 
@@ -558,6 +601,33 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
+                  <label className="text-slate-400 block mb-1">Abdômen (cm)</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    value={newAbdomen}
+                    onChange={(e) => setNewAbdomen(e.target.value)}
+                    placeholder="Ex: 90"
+                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Quadril (cm)</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    value={newHip}
+                    onChange={(e) => setNewHip(e.target.value)}
+                    placeholder={formulaGender === 'female' ? 'Ex: 96 (p/ cálculo)' : 'Ex: 96'}
+                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
                   <label className="text-slate-400 block mb-1">Braço Direito (cm)</label>
                   <input
                     type="number"
@@ -570,6 +640,21 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
                   />
                 </div>
                 <div>
+                  <label className="text-slate-400 block mb-1">Braço Esquerdo (cm)</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    value={newLeftArm}
+                    onChange={(e) => setNewLeftArm(e.target.value)}
+                    placeholder="Ex: 39.0"
+                    className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
                   <label className="text-slate-400 block mb-1">Coxa Direita (cm)</label>
                   <input
                     type="number"
@@ -581,29 +666,45 @@ export const EvolutionView: React.FC<EvolutionViewProps> = ({
                     className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
                   />
                 </div>
-              </div>
-
-              {formulaGender === 'female' && (
                 <div>
-                  <label className="text-slate-400 block mb-1">Quadril (cm) — necessário para o cálculo</label>
+                  <label className="text-slate-400 block mb-1">Coxa Esquerda (cm)</label>
                   <input
                     type="number"
                     step="0.5"
                     min="0"
-                    value={newHip}
-                    onChange={(e) => setNewHip(e.target.value)}
-                    placeholder="Ex: 96"
+                    value={newLeftThigh}
+                    onChange={(e) => setNewLeftThigh(e.target.value)}
+                    placeholder="Ex: 57.5"
                     className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
                   />
                 </div>
-              )}
+              </div>
 
-              <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-[11px] text-slate-300 leading-relaxed">
-                {newFatPct
-                  ? `Será usado o valor informado: ${newFatPct}%.`
-                  : estimatedBodyFat != null
-                    ? `Estimativa pela Fórmula da Marinha: ${estimatedBodyFat}% (será salva automaticamente).`
-                    : navyResult.issue ?? 'Preencha os campos para calcular automaticamente.'}
+              <div>
+                <label className="text-slate-400 block mb-1">Observações da Pesagem</label>
+                <textarea
+                  value={newNotes}
+                  onChange={(e) => setNewNotes(e.target.value)}
+                  placeholder="Ex: Medido em jejum, após o banheiro"
+                  rows={2}
+                  className="w-full bg-dark-850 border border-slate-700 rounded-xl p-2.5 text-white"
+                />
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-[11px] text-slate-300 leading-relaxed space-y-1">
+                <p>
+                  {newFatPct
+                    ? `Será usado o valor informado: ${newFatPct}%.`
+                    : estimatedBodyFat != null
+                      ? `Estimativa pela Fórmula da Marinha: ${estimatedBodyFat}% (será salva automaticamente).`
+                      : navyResult.issue ?? 'Preencha os campos para calcular automaticamente.'}
+                </p>
+                {estimatedMuscle != null && (
+                  <p>
+                    Massa muscular estimada: <strong>{estimatedMuscle} kg</strong>
+                    {newMuscle ? ' (o valor digitado será usado).' : ' (baseada no peso e % de gordura).'}
+                  </p>
+                )}
               </div>
 
               {formError && (
