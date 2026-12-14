@@ -96,14 +96,6 @@ export function App() {
     );
   }
 
-  const customBlend = store.supplements.find((s) => s.is_custom_blend);
-
-  const handleTakeBlendDose = () => {
-    if (customBlend) {
-      store.takeSupplementDose(customBlend.id);
-    }
-  };
-
   return (
     <div className="h-screen overflow-hidden bg-surface-primary text-content-primary flex flex-col font-sans">
       {/* 1. Header */}
@@ -137,10 +129,12 @@ export function App() {
               todayFats={store.todayFats}
               todayWaterTotal={store.todayWaterTotal}
               goals={store.goals}
+              injuries={store.injuries}
+              supplements={store.supplements}
               onNavigate={store.setActiveTab}
               onAddWater={store.addWater}
               onOpenSmartSummary={() => setIsSmartSummaryModalOpen(true)}
-              onTakeBlendDose={handleTakeBlendDose}
+              onTakeSupplementDose={store.takeSupplementDose}
             />
           )}
 

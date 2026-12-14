@@ -1,5 +1,5 @@
 import React from 'react';
-import { Profile, Workout, AIDailySummary, Goal } from '../types';
+import { Profile, Workout, AIDailySummary, Goal, InjuryPainLog, Supplement } from '../types';
 import { NavTab } from '../store/useAppStore';
 import { getDynamicGreeting } from '../lib/ai-coach';
 import {
@@ -28,10 +28,12 @@ interface DashboardViewProps {
   todayFats: number;
   todayWaterTotal: number;
   goals: Goal[];
+  injuries: InjuryPainLog[];
+  supplements: Supplement[];
   onNavigate: (tab: NavTab) => void;
   onAddWater: (ml: number) => void;
   onOpenSmartSummary: () => void;
-  onTakeBlendDose: () => void;
+  onTakeSupplementDose: (supplementId: string) => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -44,26 +46,47 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   todayFats,
   todayWaterTotal,
   goals,
+  injuries,
+  supplements,
   onNavigate,
   onAddWater,
   onOpenSmartSummary,
-  onTakeBlendDose
+  onTakeSupplementDose
 }) => {
   const name = profile.nickname || profile.name;
   const { greeting, period } = getDynamicGreeting(name);
 
-  const weightProgressPct = Math.min(
-    100,
-    Math.max(
-      0,
-      Math.round(
-        ((87 - profile.current_weight) / (87 - profile.target_weight)) * 100
-      )
-    )
+  const progressPct = (value: number, target: number) => (
+    target > 0 ? Math.min(100, Math.max(0, Math.round((value / target) * 100))) : 0
   );
 
-  const waterPct = Math.min(100, Math.round((todayWaterTotal / profile.daily_water_target_ml) * 100));
-  const caloriePct = Math.min(100, Math.round((todayCalories / profile.daily_calorie_target) * 100));
+  const hasWeight = profile.current_weight > 0;
+  const weightGoal = goals.find(g => g.category === 'weight' && g.status === 'in_progress')
+    || goals.find(g => g.category === 'weight');
+  const weightTarget = weightGoal && weightGoal.target_value > 0 ? weightGoal.target_value : profile.target_weight;
+  const weightStart = weightGoal?.start_value;
+  const hasWeightTarget = weightTarget > 0;
+  const hasWeightProgress = hasWeight && hasWeightTarget && typeof weightStart === 'number' && weightStart !== weightTarget;
+  const weightProgressPct = hasWeightProgress && typeof weightStart === 'number'
+    ? Math.min(100, Math.max(0, Math.round(((weightStart - profile.current_weight) / (weightStart - weightTarget)) * 100)))
+    : null;
+
+  const waterPct = progressPct(todayWaterTotal, profile.daily_water_target_ml);
+  const caloriePct = progressPct(todayCalories, profile.daily_calorie_target);
+
+  const trackedInjury = [...injuries]
+    .filter(i => i.status !== 'recovered')
+    .sort((a, b) => b.pain_level - a.pain_level)[0];
+  const painLevel = trackedInjury?.pain_level ?? 0;
+  const painLabel = painLevel >= 7 ? 'Dor intensa' : painLevel >= 4 ? 'Dor moderada' : painLevel > 0 ? 'Dor leve' : 'Sem dor';
+  const painTone = painLevel >= 7 ? 'text-rose-400' : painLevel >= 4 ? 'text-amber-400' : 'text-emerald-400';
+  const injuryStatus = trackedInjury
+    ? `${trackedInjury.body_part}: ${trackedInjury.status === 'active' ? 'monitorando carga' : 'em observação'}`
+    : 'Nenhuma lesão ativa registrada';
+
+  const activeSupplement = supplements.find(s => s.is_active && s.is_custom_blend)
+    || supplements.find(s => s.is_active);
+  const supplementStock = activeSupplement?.current_stock_doses ?? 0;
 
   return (
     <div className="space-y-6 pb-16">
@@ -153,22 +176,45 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <Dumbbell className="w-4 h-4" />
               <span>{smartSummary.workout_recommendation}</span>
             </div>
-            <p className="text-slate-400 pl-5">Joelho direito monitorado: manter séries isométricas de aquecimento.</p>
+            <p className="text-slate-400 pl-5">
+              {trackedInjury
+                ? `${trackedInjury.body_part}: dor ${painLevel}/10 (${painLabel.toLowerCase()}).`
+                : 'Nenhuma lesão ativa monitorada.'}
+            </p>
           </div>
 
           <div className="p-3 rounded-xl bg-dark-850/80 border border-slate-800/80 space-y-1">
             <div className="flex items-center space-x-1.5 text-amber-400 font-semibold">
               <Pill className="w-4 h-4" />
-              <span>{smartSummary.supplement_reminder}</span>
+              <span>{activeSupplement ? `Tome ${activeSupplement.name} conforme sua programação.` : 'Nenhum suplemento ativo cadastrado.'}</span>
             </div>
             <div className="flex items-center justify-between pl-5">
-              <span className="text-slate-400">Estoque atual: 22 doses</span>
-              <button
-                onClick={onTakeBlendDose}
-                className="px-2 py-1 rounded bg-amber-500/20 text-amber-300 text-[11px] font-bold hover:bg-amber-500/30"
-              >
-                Tomar Agora
-              </button>
+              <span className="text-slate-400">
+                {activeSupplement ? `Estoque atual: ${supplementStock} ${activeSupplement.unit}` : 'Cadastre um suplemento na aba Suplementos'}
+              </span>
+              {!activeSupplement ? (
+                <button
+                  onClick={() => onNavigate('supplements')}
+                  className="px-2 py-1 rounded bg-amber-500/20 text-amber-300 text-[11px] font-bold hover:bg-amber-500/30"
+                >
+                  Cadastrar
+                </button>
+              ) : activeSupplement.is_custom_blend ? (
+                <button
+                  onClick={() => onTakeSupplementDose(activeSupplement.id)}
+                  disabled={supplementStock <= 0}
+                  className="px-2 py-1 rounded bg-amber-500/20 text-amber-300 text-[11px] font-bold hover:bg-amber-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {supplementStock > 0 ? 'Tomar Agora' : 'Sem estoque'}
+                </button>
+              ) : (
+                <button
+                  onClick={() => onNavigate('supplements')}
+                  className="px-2 py-1 rounded bg-amber-500/20 text-amber-300 text-[11px] font-bold hover:bg-amber-500/30"
+                >
+                  Abrir
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -186,18 +232,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <TrendingDown className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="flex items-baseline space-x-1">
-            <span className="text-2xl lg:text-3xl font-extrabold text-white">{profile.current_weight}</span>
-            <span className="text-xs font-semibold text-slate-400">kg</span>
+            <span className="text-2xl lg:text-3xl font-extrabold text-white">{hasWeight ? profile.current_weight : '—'}</span>
+            {hasWeight && <span className="text-xs font-semibold text-slate-400">kg</span>}
           </div>
           <div className="space-y-1 pt-1">
             <div className="flex justify-between text-[11px] text-slate-400 font-medium">
-              <span>Meta: {profile.target_weight} kg</span>
-              <span className="text-emerald-400 font-bold">{weightProgressPct}%</span>
+              <span>{hasWeightTarget ? `Meta: ${weightTarget} kg` : 'Defina sua meta de peso'}</span>
+              <span className="text-emerald-400 font-bold">{weightProgressPct !== null ? `${weightProgressPct}%` : '—'}</span>
             </div>
             <div className="w-full h-1.5 bg-dark-800 rounded-full overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all"
-                style={{ width: `${weightProgressPct}%` }}
+                style={{ width: `${weightProgressPct ?? 0}%` }}
               ></div>
             </div>
           </div>
@@ -212,6 +258,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex items-baseline space-x-1">
             <span className="text-2xl lg:text-3xl font-extrabold text-white">{todayWaterTotal}</span>
             <span className="text-xs font-semibold text-slate-400">/ {profile.daily_water_target_ml} ml</span>
+          </div>
+          <div className="space-y-1 pt-1">
+            <div className="flex justify-between text-[11px] text-slate-400 font-medium">
+              <span>
+                {profile.daily_water_target_ml <= 0
+                  ? 'Defina sua meta de hidratação'
+                  : todayWaterTotal >= profile.daily_water_target_ml
+                    ? 'Meta atingida'
+                    : `Faltam ${profile.daily_water_target_ml - todayWaterTotal} ml`}
+              </span>
+              <span className="text-cyan-400 font-bold">{waterPct}%</span>
+            </div>
+            <div className="w-full h-1.5 bg-dark-800 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-cyan-500 to-blue-400 rounded-full transition-all"
+                style={{ width: `${waterPct}%` }}
+              ></div>
+            </div>
           </div>
           <div className="flex gap-1.5 pt-1">
             <button
@@ -266,12 +330,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <HeartPulse className="w-4 h-4 text-rose-400" />
           </div>
           <div className="flex items-center space-x-2">
-            <span className="text-2xl lg:text-3xl font-extrabold text-emerald-400">2 / 10</span>
-            <span className="text-xs font-semibold text-slate-400">Dor Leve</span>
+            <span className={`text-2xl lg:text-3xl font-extrabold ${painTone}`}>{painLevel} / 10</span>
+            <span className="text-xs font-semibold text-slate-400">{painLabel}</span>
           </div>
-          <p className="text-[11px] text-slate-400 truncate">Joelho Direito: Monitorando carga</p>
+          <p className="text-[11px] text-slate-400 truncate">{injuryStatus}</p>
           <div className="pt-1 text-[11px] font-semibold text-blue-400 flex items-center space-x-1">
-            <span>Ver Protocolo</span>
+            <span>{trackedInjury ? 'Ver Protocolo' : 'Registrar Lesão'}</span>
             <ArrowRight className="w-3 h-3" />
           </div>
         </div>

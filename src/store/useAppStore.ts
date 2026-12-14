@@ -884,13 +884,17 @@ export function useAppStore() {
 
   // Smart Summary
   const todayWorkout = userWorkouts[0];
-  const lastHealth = userHealthMetrics[userHealthMetrics.length - 1];
-  const kneeInjury = userInjuries.find(i => i.body_part.toLowerCase().includes('joelho'));
+  const lastHealth = [...userHealthMetrics]
+    .sort((a, b) => new Date(b.measured_at).getTime() - new Date(a.measured_at).getTime())[0];
+  const kneeInjury = [...userInjuries]
+    .filter(i => i.body_part.toLowerCase().includes('joelho') && i.status !== 'recovered')
+    .sort((a, b) => b.pain_level - a.pain_level)[0];
   const smartDailySummary: AIDailySummary = generateSmartDailySummary(
     activeProfile,
     todayWorkout,
     lastHealth,
-    kneeInjury
+    kneeInjury,
+    userSupplements
   );
 
   // Profile Actions

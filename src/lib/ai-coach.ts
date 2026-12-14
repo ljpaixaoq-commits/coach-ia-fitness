@@ -1,4 +1,4 @@
-import { Profile, Workout, WorkoutExercise, InjuryPainLog, HealthMetric, AIDailySummary, AICoachMessage } from '../types';
+import { Profile, Workout, WorkoutExercise, InjuryPainLog, HealthMetric, AIDailySummary, AICoachMessage, Supplement } from '../types';
 
 export function getDynamicGreeting(name: string): { greeting: string; period: string } {
   const hour = new Date().getHours();
@@ -59,24 +59,45 @@ export function generateSmartDailySummary(
   profile: Profile,
   todayWorkout?: Workout,
   lastHealthMetric?: HealthMetric,
-  kneeInjury?: InjuryPainLog
+  kneeInjury?: InjuryPainLog,
+  supplements: Supplement[] = []
 ): AIDailySummary {
   const name = profile.nickname || profile.name;
   const { greeting } = getDynamicGreeting(name);
-  const weightLoss = profile.current_weight - profile.target_weight;
-  const weightDistance = Math.abs(weightLoss).toFixed(1);
-  const sleep = lastHealthMetric?.sleep_hours ? `${lastHealthMetric.sleep_hours}h` : '7h20';
-  const energy = lastHealthMetric?.energy_level || 8;
+  const hasWeight = profile.current_weight > 0;
+  const hasTarget = profile.target_weight > 0;
+  const weightDistance = hasWeight && hasTarget
+    ? Math.abs(profile.current_weight - profile.target_weight).toFixed(1)
+    : null;
+  const hasSleep = typeof lastHealthMetric?.sleep_hours === 'number' && lastHealthMetric.sleep_hours > 0;
+  const energy = typeof lastHealthMetric?.energy_level === 'number' && lastHealthMetric.energy_level > 0
+    ? lastHealthMetric.energy_level
+    : null;
+  const sleep = hasSleep ? `${lastHealthMetric!.sleep_hours}h` : null;
 
-  const sleepSummary = `✔ Dormiu ${sleep} (${energy >= 7 ? 'boa recuperação muscular' : 'recuperação moderada'}).`;
-  const weightTrend = `✔ Peso atual: ${profile.current_weight} kg (Meta: ${profile.target_weight} kg).`;
+  const sleepSummary = sleep
+    ? `✔ Dormiu ${sleep} (${energy === null ? 'sono registrado' : energy < 7 ? 'recuperação moderada' : 'boa recuperação muscular'}).`
+    : '✔ Sem registro de sono recente. Anote suas horas para ajustar a recuperação.';
+  const weightTrend = hasWeight
+    ? `✔ Peso atual: ${profile.current_weight} kg${hasTarget ? ` (Meta: ${profile.target_weight} kg)` : ''}.`
+    : '✔ Peso atual ainda não registrado.';
   const workoutRec = todayWorkout
     ? `✔ Hoje é ${todayWorkout.title}.`
     : `✔ Dia de descanso ativo ou cardio leve recomendado.`;
-  const energyStatus = `✔ Nível de energia avaliado em ${energy}/10. ${energy < 7 ? 'Sugiro focar na técnica e cadência hoje.' : 'Excelente dia para progressão de cargas!'}`;
-  const hydrationAdvice = `✔ Meta de hidratação: ${(profile.daily_water_target_ml / 1000).toFixed(1)}L (Beba 1L até 12h).`;
-  const supplementReminder = `✔ Tome sua Mistura Personalizada 30 min antes do treino.`;
-  const goalProgress = `✔ Você está a apenas ${weightDistance} kg da sua meta final (${profile.target_weight} kg)!`;
+  const energyStatus = energy !== null
+    ? `✔ Nível de energia avaliado em ${energy}/10. ${energy < 7 ? 'Sugiro focar na técnica e cadência hoje.' : 'Excelente dia para progressão de cargas!'}`
+    : '✔ Registre seu nível de energia para receber ajustes de intensidade.';
+  const hydrationAdvice = profile.daily_water_target_ml > 0
+    ? `✔ Meta de hidratação: ${(profile.daily_water_target_ml / 1000).toFixed(1)}L (Beba 1L até 12h).`
+    : '✔ Defina sua meta de hidratação na aba Saúde.';
+  const activeSupplement = supplements.find(s => s.is_active && s.is_custom_blend)
+    || supplements.find(s => s.is_active);
+  const supplementReminder = activeSupplement
+    ? `✔ ${activeSupplement.name}: ${activeSupplement.current_stock_doses} ${activeSupplement.unit} em estoque.${activeSupplement.recommended_time ? ` Horário sugerido: ${activeSupplement.recommended_time}.` : ''}`
+    : '✔ Nenhum suplemento ativo cadastrado. Cadastre na aba Suplementos.';
+  const goalProgress = weightDistance !== null
+    ? `✔ Você está a ${weightDistance} kg da sua meta final (${profile.target_weight} kg)!`
+    : '✔ Defina seu peso e sua meta na aba Evolução para acompanhar o progresso.';
 
   const markdown = `
 ### Resumo Inteligente do Dia 🤖⚡

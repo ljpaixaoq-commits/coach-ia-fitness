@@ -99,7 +99,7 @@ export const SmartSummaryModal: React.FC<SmartSummaryModalProps> = ({
               <Pill className="w-4 h-4" />
             </div>
             <div className="space-y-0.5">
-              <div className="font-bold text-white">Mistura Personalizada & Suplementação</div>
+              <div className="font-bold text-white">Suplementação & Estoque</div>
               <div className="text-slate-300">{summary.supplement_reminder}</div>
             </div>
           </div>
