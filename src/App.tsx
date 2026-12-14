@@ -87,6 +87,15 @@ export function App() {
     );
   }
 
+  const hasActiveProfile = store.profiles.some(p => p.id === store.currentUser?.profile_id);
+  if (!hasActiveProfile) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-surface-primary text-content-primary text-sm">
+        Carregando seu perfil...
+      </div>
+    );
+  }
+
   const customBlend = store.supplements.find((s) => s.is_custom_blend);
 
   const handleTakeBlendDose = () => {

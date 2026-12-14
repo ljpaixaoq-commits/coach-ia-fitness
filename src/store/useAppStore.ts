@@ -55,6 +55,7 @@ import {
   deleteWorkoutExercise,
   loginUser,
   getAccountSession,
+  getProfileById,
   registerUser,
   resetPasswordByCpf,
   listUsers,
@@ -256,6 +257,27 @@ function transformWorkoutLevel(workout: Workout, direction: 'advance' | 'regress
   return { workout: { ...workout, difficulty: nextDiff, title: relabeled.title, notes: relabeled.notes, exercises }, removedExercise, addedExercise };
 }
 
+function createSessionProfile(profileId: string, currentUser: UserAccount | null): Profile {
+  return {
+    id: profileId,
+    user_id: currentUser?.id,
+    name: currentUser?.username || 'Usuário',
+    role: currentUser?.role || 'member',
+    gender: 'other',
+    age: 0,
+    height: 0,
+    current_weight: 0,
+    target_weight: 0,
+    activity_level: 'moderate',
+    fitness_goal: 'health',
+    daily_water_target_ml: 0,
+    daily_calorie_target: 0,
+    daily_protein_target_g: 0,
+    daily_carb_target_g: 0,
+    daily_fat_target_g: 0
+  };
+}
+
 export function useAppStore() {
   // Supabase sync status
   const [dbConnected, setDbConnected] = useState<boolean>(() => isSupabaseConfigured());
@@ -280,6 +302,7 @@ export function useAppStore() {
       setCurrentUser(result.account);
       localStorage.setItem('coach_session_user', JSON.stringify(result.account));
       setActiveProfileId(result.account.profile_id);
+      setProfiles(prev => [...prev.filter(p => p.id !== result.profile.id), result.profile]);
     } catch (e: any) {
       setAuthError(e.message);
       throw e;
@@ -323,6 +346,7 @@ export function useAppStore() {
         }
 
         setCurrentUser(account);
+        setActiveProfileId(account.profile_id);
         localStorage.setItem('coach_session_user', JSON.stringify(account));
       } catch (e) {
         console.error('Falha ao validar sessão:', e);
@@ -371,6 +395,16 @@ export function useAppStore() {
           await updateProfileAvatarUrl(profileId, url);
         } catch (uploadErr: any) {
           console.error('Avatar upload falhou:', uploadErr);
+        }
+      }
+      if (profileId) {
+        try {
+          const profile = await getProfileById(profileId);
+          if (profile) {
+            setProfiles(prev => [...prev.filter(p => p.id !== profile.id), profile]);
+          }
+        } catch (profileErr) {
+          console.error('Falha ao carregar perfil recém-cadastrado:', profileErr);
         }
       }
     } catch (e: any) {
@@ -509,7 +543,8 @@ export function useAppStore() {
     return saved || INITIAL_PROFILES[0].id;
   });
 
-  const activeProfile = profiles.find(p => p.id === activeProfileId) || profiles[0];
+  const sessionProfileId = currentUser?.profile_id || activeProfileId;
+  const activeProfile = profiles.find(p => p.id === sessionProfileId) || createSessionProfile(sessionProfileId, currentUser);
 
   // Workouts
   const [workouts, setWorkouts] = useState<Workout[]>(() => {

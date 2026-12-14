@@ -828,6 +828,17 @@ export async function deleteEvolutionPhoto(photo: EvolutionPhoto): Promise<void>
   await remove('fotos_evolucao', photo.id);
 }
 
+export async function getProfileById(profileId: string): Promise<Profile | null> {
+  if (!isSupabaseConfigured()) return null;
+  const { data, error } = await supabase
+    .from('perfis')
+    .select('*')
+    .eq('id', profileId)
+    .maybeSingle();
+  if (error) throw new Error('Erro ao consultar perfil: ' + error.message);
+  return data ? mapProfile(data) : null;
+}
+
 export async function getProfileProfessorId(profileId: string): Promise<string | null> {
   if (!isSupabaseConfigured()) return null;
   const { data, error } = await supabase
