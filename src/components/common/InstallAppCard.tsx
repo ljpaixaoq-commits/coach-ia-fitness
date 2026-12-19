@@ -191,7 +191,7 @@ export const InstallAppCard: React.FC<InstallAppCardProps> = ({ compact = false 
               <p><span className="text-blue-300 font-semibold">Android (Chrome):</span> menu <span className="text-white">⋮</span> → <span className="text-white">"Instalar app"</span> / <span className="text-white">"Adicionar à tela inicial"</span>.</p>
             )}
             {(isIos || (!isIos && !isAndroid)) && (
-              <p className="flex items-start gap-1"><Share className="w-3.5 h-3.5 text-blue-300 mt-0.5 shrink-0" /><span><span className="text-blue-300 font-semibold">iPhone (Safari):</span> <span className="text-white">Compartilhar</span> → role para baixo → <span className="text-white">"Adicionar à Tela de Início"</span> → <span className="text-white">Adicionar</span>.</span></p>
+              <p className="flex items-start gap-1"><Share className="w-3.5 h-3.5 text-blue-300 mt-0.5 shrink-0" /><span><span className="text-blue-300 font-semibold">iPhone (Safari):</span> <span className="text-white">Compartilhar</span> → <span className="text-white">Ver Mais</span> → <span className="text-white">"Adicionar à Tela de Início"</span> → <span className="text-white">Adicionar</span>.</span></p>
             )}
           </div>
         </div>
