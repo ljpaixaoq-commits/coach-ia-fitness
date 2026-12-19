@@ -74,11 +74,11 @@ export const IosInstallPrompt: React.FC = () => {
           </div>
           <div className="flex items-center gap-2.5">
             <span className="w-5 h-5 rounded-full bg-blue-600/30 text-blue-300 text-[10px] font-bold flex items-center justify-center shrink-0">2</span>
-            <span className="flex items-center gap-1.5">Toque em <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800 text-white font-semibold"><PlusSquare className="w-3.5 h-3.5 text-blue-400" /> Adicionar à Tela de Início</span></span>
+            <span className="flex items-center gap-1.5">Role para baixo e toque em <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800 text-white font-semibold"><PlusSquare className="w-3.5 h-3.5 text-blue-400" /> Adicionar à Tela de Início</span></span>
           </div>
           <div className="flex items-center gap-2.5">
             <span className="w-5 h-5 rounded-full bg-blue-600/30 text-blue-300 text-[10px] font-bold flex items-center justify-center shrink-0">3</span>
-            <span>Confirme em <span className="font-semibold text-white">Adicionar</span>. Pronto!</span>
+            <span>Toque em <span className="font-semibold text-white">Adicionar</span>. Pronto!</span>
           </div>
         </div>
 
