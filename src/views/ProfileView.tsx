@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Profile } from '../types';
 import { User, Shield, Calendar, Building, Clock, Droplets, Phone, Mail, Pencil, X, Save, Scale, Target, Camera, Trash2, GraduationCap } from 'lucide-react';
 import { uploadAvatar, deleteAvatar, listProfessorOptions, ProfessorOption } from '../lib/db';
+import { InstallAppCard } from '../components/common/InstallAppCard';
 
 interface ProfileViewProps {
   activeProfile: Profile;
@@ -98,6 +99,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ activeProfile, onUpdat
 
   return (
     <div className="space-y-6 pb-16">
+      <InstallAppCard />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
