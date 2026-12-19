@@ -1071,8 +1071,8 @@ export function useAppStore() {
   }, [workouts]);
 
   const updateExerciseWeight = (workoutId: string, exerciseId: string, newWeightKg: number) => {
-    setWorkouts(prev =>
-      prev.map(w => {
+    setWorkouts(prev => {
+      const next = prev.map(w => {
         if (w.id !== workoutId || !w.exercises) return w;
 
         return {
@@ -1087,13 +1087,17 @@ export function useAppStore() {
             };
           })
         };
-      })
-    );
+      });
+
+      const target = next.find(w => w.id === workoutId)?.exercises?.find(e => e.id === exerciseId);
+      if (target) syncWorkoutExercise(target);
+      return next;
+    });
   };
 
   const updateSetWeight = (workoutId: string, exerciseId: string, setNumber: number, newWeightKg: number) => {
-    setWorkouts(prev =>
-      prev.map(w => {
+    setWorkouts(prev => {
+      const next = prev.map(w => {
         if (w.id !== workoutId || !w.exercises) return w;
 
         return {
@@ -1109,8 +1113,12 @@ export function useAppStore() {
             };
           })
         };
-      })
-    );
+      });
+
+      const target = next.find(w => w.id === workoutId)?.exercises?.find(e => e.id === exerciseId);
+      if (target) syncWorkoutExercise(target);
+      return next;
+    });
   };
 
   const updateExerciseDuration = (workoutId: string, exerciseId: string, newDurationMin: number) => {

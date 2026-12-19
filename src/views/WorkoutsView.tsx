@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Workout, WorkoutExercise, WorkoutLog, WorkoutResult } from '../types';
 import {
   Dumbbell,
@@ -7,14 +7,10 @@ import {
   Circle,
   Timer,
   Info,
-  Flame,
-  Plus,
   Sparkles,
   Save,
   Video,
   ExternalLink,
-  ChevronDown,
-  ChevronUp,
   Check,
   Pencil,
   Link as LinkIcon,
@@ -78,6 +74,13 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
   const [tempVideoUrls, setTempVideoUrls] = useState<string[]>(['', '', '']);
   const [showPendingFinalize, setShowPendingFinalize] = useState(false);
 
+  useEffect(() => {
+    if (!workouts.length) return;
+    if (!workouts.some(w => w.id === selectedWorkoutId)) {
+      setSelectedWorkoutId(workouts[0].id);
+    }
+  }, [workouts, selectedWorkoutId]);
+
   const getWorkoutTabLabel = (w: Workout, index: number): string => {
     if (w.ai_generated) {
       const aiIndex = workouts.filter(k => k.ai_generated).findIndex(k => k.id === w.id);
@@ -100,7 +103,10 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
   const progressPct = totalExercises > 0 ? Math.round((completedExercises / totalExercises) * 100) : 0;
 
   const handleSetClick = (workoutId: string, ex: WorkoutExercise, setNumber: number) => {
+    const wasCompleted = ex.sets_data?.find(s => s.set_number === setNumber)?.completed ?? false;
     onToggleSet(workoutId, ex.id, setNumber);
+
+    if (wasCompleted) return;
 
     // If this was the last unchecked set, trigger confetti celebratory effect
     const uncheckedSets = (ex.sets_data || []).filter(s => !s.completed && s.set_number !== setNumber);
@@ -345,7 +351,7 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
                   className="w-full justify-center px-3 py-2.5 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/30 text-purple-300 text-xs font-bold flex items-center space-x-1.5 transition-all sm:w-auto sm:py-2"
                 >
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  <span>Pedir Ajuste à IA</span>
+                  <span>Pedir ajuste à IA</span>
                 </button>
               </div>
             </div>
@@ -365,7 +371,7 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
       <div className="space-y-4">
         <h4 className="text-sm font-bold uppercase tracking-wider text-slate-400 px-1 flex items-center justify-between">
           <span>Exercícios da Sessão</span>
-          <span className="text-xs normal-case text-slate-500 font-normal">Defina a carga no campo para aplicar em todas as séries · ou ajuste o peso direto em cada série</span>
+          <span className="text-xs normal-case text-slate-500 font-normal">Defina a carga no campo para aplicar em todas as séries — ou ajuste o peso direto em cada série</span>
         </h4>
 
         <div className="grid grid-cols-1 gap-4">
@@ -696,7 +702,7 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
                               <div className={`mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
                                 set.completed ? 'bg-emerald-500/20 text-emerald-300' : 'bg-dark-800 text-slate-400'
                               }`}>
-                                {set.completed ? 'Concluída' : 'Tocar p/ Concluir'}
+                                {set.completed ? 'Concluída' : 'Tocar p/ concluir'}
                               </div>
                             </div>
                           );
