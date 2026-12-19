@@ -86,7 +86,6 @@ export const AICoachView: React.FC<AICoachViewProps> = ({
 }) => {
   const [mode, setMode] = useState<CoachMode>('home');
   const [inputText, setInputText] = useState('');
-  const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
   const [adjustBaseCount, setAdjustBaseCount] = useState<number | null>(null);
   const [improveBaseCount, setImproveBaseCount] = useState<number | null>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
@@ -154,13 +153,6 @@ export const AICoachView: React.FC<AICoachViewProps> = ({
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  useEffect(() => {
-    if (pendingPrompt) {
-      onSendMessage(pendingPrompt);
-      setPendingPrompt(null);
-    }
-  }, [pendingPrompt]);
-
   const handleSuggestedAction = async (sa: SuggestedAction) => {
     try {
       const res = await onCoachAction(sa);
@@ -225,13 +217,13 @@ export const AICoachView: React.FC<AICoachViewProps> = ({
   const startAdjust = () => {
     setAdjustBaseCount(messages.length);
     setMode('adjust');
-    setPendingPrompt('Quero ajustar meu treino de hoje. Preciso de adaptações.');
+    onSendMessage('Quero ajustar meu treino de hoje. Preciso de adapta??es.');
   };
 
   const startImprove = () => {
     setImproveBaseCount(messages.length);
     setMode('improve');
-    setPendingPrompt('Quero melhorar meu treino. Como posso evoluir na progressão de cargas?');
+    onSendMessage('Quero melhorar meu treino. Como posso evoluir na progress?o de cargas?');
   };
 
   const toggleLimitation = (id: string) => {

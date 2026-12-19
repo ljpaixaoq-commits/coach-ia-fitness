@@ -420,7 +420,7 @@ const EXERCISE_DB: Record<string, ExerciseTemplate[]> = {
 function mapTemplateToExercise(ex: ExerciseTemplate, setsMultiplier: number, order: number): WorkoutExercise {
   const sets = Math.round(ex.sets * setsMultiplier);
   return {
-    id: `ex-ai-${Date.now()}-${order}`,
+    id: `ex-ai-${Date.now()}-${order}-${Math.random().toString(36).slice(2, 7)}`,
     workout_id: '',
     name: ex.name,
     muscle_group: ex.muscle,
