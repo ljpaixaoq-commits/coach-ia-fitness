@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Flame, Loader2, Lock, User, AlertCircle, CheckCircle2, ArrowLeft, KeyRound, CalendarDays, Phone, ImagePlus, GraduationCap, Users } from 'lucide-react';
 import { formatCPF, formatPhone, onlyDigits } from '../lib/auth';
 import { listProfessorOptions, ProfessorOption } from '../lib/db';
+import { InstallAppCard } from '../components/common/InstallAppCard';
 
 interface AuthViewProps {
   onLogin: (username: string, password: string) => Promise<void>;
@@ -567,19 +568,25 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   <span>Esqueci minha senha</span>
                 </button>
                 <button onClick={() => goTo('register')} className="hover:text-emerald-400 transition-colors py-1">
-                  Não tem conta? <span className="font-bold">Cadastre-se</span>
+                  Nǜo tem conta? <span className="font-bold">Cadastre-se</span>
                 </button>
               </>
             ) : (
               <span className="text-xs text-center">
                 {mode === 'register'
-                  ? 'Novos usuários recebem 30 dias de acesso. Depois desse prazo, será necessário solicitar a liberação ao administrador.'
+                  ? 'Novos usuǭrios recebem 30 dias de acesso. Depois desse prazo, serǭ necessǭrio solicitar a libera��ǜo ao administrador.'
                   : resetStep === 'identity'
                   ? 'Informe o CPF e a data de nascimento corretos para validar sua identidade.'
                   : 'Crie uma nova senha para acessar sua conta.'}
               </span>
             )}
           </div>
+
+          {mode === 'login' && (
+            <div className="mt-5">
+              <InstallAppCard compact />
+            </div>
+          )}
         </div>
 
         <p className="text-center text-[11px] text-content-muted mt-6">

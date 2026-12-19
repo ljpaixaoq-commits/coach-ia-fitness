@@ -6,13 +6,18 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
-export const InstallAppCard: React.FC = () => {
+interface InstallAppCardProps {
+  compact?: boolean;
+}
+
+export const InstallAppCard: React.FC<InstallAppCardProps> = ({ compact = false }) => {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const appUrl = window.location.origin;
+  const configuredUrl = (import.meta.env.VITE_APP_URL as string | undefined)?.replace(/\/$/, '');
+  const appUrl = configuredUrl || window.location.origin;
   const shareText = 'Acesse o Coach IA — seu treino, nutrição e saúde em um só lugar:';
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${appUrl}`)}`;
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=0&data=${encodeURIComponent(appUrl)}`;
@@ -118,15 +123,15 @@ export const InstallAppCard: React.FC = () => {
   }
 
   return (
-    <div className="bg-dark-900 border border-blue-500/20 rounded-2xl p-4 space-y-3">
+    <div className={`bg-dark-900 border border-blue-500/20 rounded-2xl ${compact ? 'p-3 space-y-2.5' : 'p-4 space-y-3'}`}>
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-3">
-          <div className="p-2 bg-blue-500/10 rounded-lg text-blue-400">
-            <Smartphone className="w-5 h-5" />
+          <div className={`bg-blue-500/10 rounded-lg text-blue-400 ${compact ? 'p-1.5' : 'p-2'}`}>
+            <Smartphone className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
           </div>
           <div>
-            <p className="text-sm font-bold text-white">Acesso rápido ao Coach IA</p>
-            <p className="text-[11px] text-slate-400">Instale na tela inicial ou compartilhe o link em 1 toque.</p>
+            <p className={`${compact ? 'text-xs' : 'text-sm'} font-bold text-white`}>Acesso rápido ao Coach IA</p>
+            <p className="text-[11px] text-slate-400">{compact ? 'Abra pelo link, WhatsApp ou QR Code — sem digitar.' : 'Instale na tela inicial ou compartilhe o link em 1 toque.'}</p>
           </div>
         </div>
       </div>
