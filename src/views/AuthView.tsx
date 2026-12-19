@@ -3,6 +3,7 @@ import { Flame, Loader2, Lock, User, AlertCircle, CheckCircle2, ArrowLeft, KeyRo
 import { formatCPF, formatPhone, onlyDigits } from '../lib/auth';
 import { listProfessorOptions, ProfessorOption } from '../lib/db';
 import { InstallAppCard } from '../components/common/InstallAppCard';
+import { IosInstallPrompt } from '../components/common/IosInstallPrompt';
 
 interface AuthViewProps {
   onLogin: (username: string, password: string) => Promise<void>;
@@ -590,9 +591,10 @@ export const AuthView: React.FC<AuthViewProps> = ({
         </div>
 
         <p className="text-center text-[11px] text-content-muted mt-6">
-          © 2026 Coach IA Pessoal · Acesso restrito a usuários autorizados
+          © 2026 Coach IA Pessoal — Acesso restrito a usuários autorizados
         </p>
       </div>
+      <IosInstallPrompt />
     </div>
   );
 };

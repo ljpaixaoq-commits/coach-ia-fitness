@@ -6,6 +6,7 @@ import { BottomNav } from './components/layout/BottomNav';
 import { RestTimerWidget } from './components/common/RestTimerWidget';
 import { SmartSummaryModal } from './components/common/SmartSummaryModal';
 import { AccessExpiryNotice } from './components/common/AccessExpiryNotice';
+import { IosInstallPrompt } from './components/common/IosInstallPrompt';
 
 // 11 Views
 import { DashboardView } from './views/DashboardView';
@@ -436,6 +437,7 @@ export function App() {
           expiresAt={store.currentUser.access_expires_at}
         />
       )}
+      <IosInstallPrompt />
     </div>
   );
 }
