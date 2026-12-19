@@ -96,7 +96,7 @@ export function generateSmartDailySummary(
     ? `✔ ${activeSupplement.name}: ${activeSupplement.current_stock_doses} ${activeSupplement.unit} em estoque.${activeSupplement.recommended_time ? ` Horário sugerido: ${activeSupplement.recommended_time}.` : ''}`
     : '✔ Nenhum suplemento ativo cadastrado. Cadastre na aba Suplementos.';
   const goalProgress = weightDistance !== null
-    ? `✔ Você está a ${weightDistance} kg da sua meta final (${profile.target_weight} kg)!`
+    ? `✔ Você está${weightDistance} kg da sua meta final (${profile.target_weight} kg)!`
     : '✔ Defina seu peso e sua meta na aba Evolução para acompanhar o progresso.';
 
   const markdown = `
@@ -191,7 +191,7 @@ export function processAICoachPrompt(
     regressActions.push({ action: 'rotate_exercises', label: '🔄 Variar exercícios', details: 'Troco exercícios repetitivos por variações do mesmo grupo muscular.' });
     const plan = prevKey
       ? `📉 **Descer o nível** de **${curLabel}** para **${prevLabel}** (remover 1 exercício, menos séries, cargas **-10%** e descanso maior)`
-      : `📋 Você já está no nível **${curLabel}** — o menor disponível. Aplico o **modo leve:** cargas **-20%** e descanso maior`;
+      : `📋 Você estável **${curLabel}** — o menor disponível. Aplico o **modo leve:** cargas **-20%** e descanso maior`;
     return {
       intent: 'workout_regress',
       message: `${greeting} Você quer **aliviar o treino** — e sem mexer exercício por exercício, certo? Aqui está **em resumo** o que pretendo ajustar:\n\n${plan}\n\n**Nada é aplicado sem a sua confirmação.** Quer que eu **aplique**? 💪`,
@@ -264,7 +264,7 @@ export function processAICoachPrompt(
       message: `${greeting} ${
         hasWorkout
           ? `Para **ajustar o seu treino de hoje** (**${todayWorkout?.title || 'Treino do dia'}**)`
-          : '**Ainda não há treino salvo.** Posso te ajudar a criar um em **Criar Treino**.'
+          : '**Ainda não háeino salvo.** Posso te ajudar a criar um em **Criar Treino**.'
       }, me diga como prefere:\n\n• **Remover um exercício** — me diga qual não te agradou;\n• **Cansaço ou dores** — aplico uma **revisão** reduzindo as cargas em 20%;\n• **Dúvidas de progressão ou alimentação** — recebo orientações aqui mesmo.\n\nToque em **"👀 Ver minha ficha atual"** abaixo para relembrar os exercícios. Como prefere ajustar?`,
       suggestedActions: [
         { action: 'list_exercises', label: '👀 Ver minha ficha atual', details: 'Listar os exercícios do treino de hoje.' },
@@ -374,7 +374,7 @@ const EXERCISE_DB: Record<string, ExerciseTemplate[]> = {
   back: [
     { name: 'Puxada Frontal', muscle: 'Costas', type: 'strength', sets: 4, reps: '10-12', rest: 90, kneeSafe: true, video_url: 'https://www.youtube.com/watch?v=XxQNTzaXeH0', demo_instructions: 'Sente com o tronco ereto. Puxe a barra em direção à parte superior do peito, levando as escápulas para trás.' },
     { name: 'Remada Curvada', muscle: 'Costas', type: 'strength', sets: 4, reps: '8-12', rest: 90, kneeSafe: true, video_url: 'https://www.youtube.com/watch?v=mqeBlb7lVfM', demo_instructions: 'Pés afastados e tronco inclinado ~45° com a coluna neutra. Puxe a barra em direção ao abdômen com os cotovelos perto do corpo.' },
-    { name: 'Remada Unilateral', muscle: 'Costas', type: 'strength', sets: 3, reps: '10-12', rest: 60, kneeSafe: true, video_url: 'https://www.youtube.com/watch?v=SUvZiVClLKw', demo_instructions: 'Uma mão apoiada no banco, a outra segura o halter. Puxe o cotovelo em direção ao quadril mantendo o tronco estável.' },
+    { name: 'Remada Unilateral', muscle: 'Costas', type: 'strength', sets: 3, reps: '10-12', rest: 60, kneeSafe: true, video_url: 'https://www.youtube.com/watch?v=SUvZiVClLKw', demo_instructions: 'Uma mão apoiada no banco, a outra segura o halter. Puxe o cotovelo em direção ao quadril mantendo o tronão está.' },
     { name: 'Pulldown', muscle: 'Costas', type: 'strength', sets: 3, reps: '12-15', rest: 60, kneeSafe: true, video_url: 'https://www.youtube.com/watch?v=2L5bcSEpEYo', demo_instructions: 'Pegada média ou supinada. Puxe a barra em direção ao peito mantendo os cotovelos próximos ao corpo.' },
     { name: 'Encolhimento (Trapézio)', muscle: 'Costas', type: 'strength', sets: 3, reps: '12-15', rest: 60, kneeSafe: true, video_url: 'https://www.youtube.com/watch?v=AdkMdSoRVPE', demo_instructions: 'Em pé com halteres, eleve os ombros em direção às orelhas, segure 1 segundo e desça sem rotacionar.' }
   ],
@@ -558,7 +558,7 @@ export function suggestSubstituteExercise(
     }
   }
 
-  // Fase 3: qualquer exercício do banco que ainda não esteja na ficha
+  // Fase 3: qualquer exercício do banco que ainda não estána ficha
   for (const pool of Object.values(EXERCISE_DB)) {
     const t = pickSubstitutePool(pool, excludeNames);
     if (t) {
