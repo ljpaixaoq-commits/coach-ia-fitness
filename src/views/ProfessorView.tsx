@@ -174,8 +174,13 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
     .sort((a, b) => b.consumed_at.localeCompare(a.consumed_at));
   const studentSupplements = supplements.filter(supp => supp.profile_id === selectedId);
 
-  const todayStr = new Date().toISOString().split('T')[0];
-  const todayStudentMeals = studentMeals.filter(meal => meal.consumed_at.startsWith(todayStr));
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+  const isMealToday = (consumedAt: string) => {
+    const d = new Date(consumedAt);
+    return !isNaN(d.getTime()) && d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate();
+  };
+  const todayStudentMeals = studentMeals.filter(meal => isMealToday(meal.consumed_at));
   const dietTotals = todayStudentMeals.reduce(
     (acc, meal) => ({
       calories: acc.calories + meal.total_calories,
@@ -508,7 +513,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
 
   const headerActions: Record<ProfessorSection, { label: string; onClick: () => void; icon: React.ReactNode }> = {
     workouts: { label: 'Novo Treino', onClick: openCreate, icon: <Dumbbell className="w-4 h-4" /> },
-    diet: { label: 'Nova Refeição', onClick: openCreateMeal, icon: <UtensilsCrossed className="w-4 h-4" /> },
+    diet: { label: 'Nova Refei??o', onClick: openCreateMeal, icon: <UtensilsCrossed className="w-4 h-4" /> },
     supplements: { label: 'Novo Suplemento', onClick: openCreateSupplement, icon: <Pill className="w-4 h-4" /> }
   };
 
@@ -523,7 +528,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
             <span>Meus Alunos</span>
           </h2>
           <p className="text-xs text-slate-400">
-            Monte treinos, insira a dieta e os suplementos dos alunos vinculados a você, {professor.nickname || professor.name}.
+            Monte treinos, insira a dieta e os suplementos dos alunos vinculados a voc?, {professor.nickname || professor.name}.
           </p>
         </div>
         <button
@@ -541,8 +546,8 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
           <Users className="w-8 h-8 text-slate-500 mx-auto" />
           <h3 className="text-base font-bold text-white">Nenhum aluno vinculado</h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
-            O aluno precisa selecionar você como professor no cadastro ou em <span className="text-emerald-400 font-semibold">Perfil &gt; Professor</span>.
-            Após o vínculo, ele aparecerá aqui para montagem de treinos, dieta e suplementos.
+            O aluno precisa selecionar voc? como professor no cadastro ou em <span className="text-emerald-400 font-semibold">Perfil &gt; Professor</span>.
+            Ap?s o v?nculo, ele aparecer? aqui para montagem de treinos, dieta e suplementos.
           </p>
         </div>
       ) : (
@@ -588,7 +593,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
                 <div>
                   <h3 className="text-base font-bold text-white">{selectedStudent.nickname || selectedStudent.name}</h3>
                   <p className="text-xs text-slate-400">
-                    {studentWorkouts.length} treino(s) • {studentMeals.length} refeição(ões) • {studentSupplements.length} suplemento(s)
+                    {studentWorkouts.length} treino(s) ? {studentMeals.length} refei??o(?es) ? {studentSupplements.length} suplemento(s)
                   </p>
                 </div>
                 <Dumbbell className="w-5 h-5 text-emerald-400" />
@@ -690,7 +695,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
                           <div key={ex.id} className="p-2.5 rounded-xl bg-dark-850 border border-slate-800 text-xs">
                             <p className="font-bold text-white">{ex.name}</p>
                             <p className="text-[11px] text-slate-500">
-                              {ex.muscle_group} • {ex.exercise_type === 'cardio' ? `${ex.duration_minutes ?? ex.reps_target} min` : `${ex.sets}x ${ex.reps_target}`}
+                              {ex.muscle_group} ? {ex.exercise_type === 'cardio' ? `${ex.duration_minutes ?? ex.reps_target} min` : `${ex.sets}x ${ex.reps_target}`}
                             </p>
                           </div>
                         ))}
@@ -741,9 +746,9 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
                 {studentMeals.length === 0 ? (
                   <div className="glass-card rounded-2xl p-8 border border-slate-800 text-center space-y-2">
                     <UtensilsCrossed className="w-8 h-8 text-slate-500 mx-auto" />
-                    <h3 className="text-sm font-bold text-white">Nenhuma refeição cadastrada</h3>
+                    <h3 className="text-sm font-bold text-white">Nenhuma refei??o cadastrada</h3>
                     <p className="text-xs text-slate-400">
-                      Clique em <span className="text-emerald-400 font-semibold">Nova Refeição</span> para inserir a dieta do aluno.
+                      Clique em <span className="text-emerald-400 font-semibold">Nova Refei??o</span> para inserir a dieta do aluno.
                     </p>
                   </div>
                 ) : (
@@ -863,7 +868,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
               <div>
                 <h3 className="text-base font-bold text-white">{editingWorkout ? 'Editar Treino' : 'Montar Novo Treino'}</h3>
                 <p className="text-xs text-slate-400">
-                  Aluno: {selectedStudent?.nickname || selectedStudent?.name || '—'}
+                  Aluno: {selectedStudent?.nickname || selectedStudent?.name || '?'}
                 </p>
               </div>
               <button onClick={closeBuilder} className="text-slate-400 hover:text-white">
@@ -882,13 +887,13 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
               <div className="space-y-3">
                 <input
                   className={inputClass}
-                  placeholder="Nome do treino (ex.: Treino A — Peito e Tríceps)"
+                  placeholder="Nome do treino (ex.: Treino A - Peito e Tr?ceps)"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                 />
                 <input
                   className={inputClass}
-                  placeholder="Subtítulo ou foco (opcional)"
+                  placeholder="Subt?tulo ou foco (opcional)"
                   value={subtitle}
                   onChange={(e) => setSubtitle(e.target.value)}
                 />
@@ -911,7 +916,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
                     />
                   </div>
                   <div className="flex items-center justify-center rounded-xl bg-dark-850 border border-slate-700 text-xs text-slate-400 font-semibold">
-                    {exercises.length} exercício(s)
+                    {exercises.length} exerc?cio(s)
                   </div>
                 </div>
 
@@ -942,7 +947,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
               <div className="border-t border-slate-800 pt-4 space-y-3">
                 <div className="flex items-center space-x-2">
                   <Search className="w-4 h-4 text-emerald-400" />
-                  <h4 className="text-sm font-bold text-white">Coach IA • Buscar exercícios</h4>
+                  <h4 className="text-sm font-bold text-white">Coach IA - Buscar exerc?cios</h4>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-[1fr_180px] gap-2">
                   <input
@@ -959,14 +964,14 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
 
                 <div className="max-h-52 overflow-y-auto space-y-1.5 pr-1">
                   {exerciseResults.length === 0 ? (
-                    <p className="text-xs text-slate-500 p-2">Nenhum exercício encontrado.</p>
+                    <p className="text-xs text-slate-500 p-2">Nenhum exerc?cio encontrado.</p>
                   ) : (
                     exerciseResults.map(option => (
                       <div key={option.id} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-dark-850 border border-slate-800">
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-white truncate">{option.name}</p>
                           <p className="text-[11px] text-slate-500">
-                            {option.muscle_group} • {option.exercise_type === 'cardio' ? option.reps_target : `${option.sets}x ${option.reps_target}`}
+                            {option.muscle_group} ? {option.exercise_type === 'cardio' ? option.reps_target : `${option.sets}x ${option.reps_target}`}
                           </p>
                         </div>
                         <button
@@ -984,10 +989,10 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
               </div>
 
               <div className="border-t border-slate-800 pt-4 space-y-2">
-                <h4 className="text-sm font-bold text-white">Exercícios do treino</h4>
+                <h4 className="text-sm font-bold text-white">Exerc?cios do treino</h4>
                 {exercises.length === 0 ? (
                   <p className="text-xs text-slate-500 p-2">
-                    Use a busca acima para adicionar exercícios ao treino do aluno.
+                    Use a busca acima para adicionar exerc?cios ao treino do aluno.
                   </p>
                 ) : (
                   exercises.map((ex, index) => (
@@ -1039,7 +1044,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
                           />
                         </label>
                         <label className="space-y-1">
-                          <span className="text-slate-500 block">Repetições</span>
+                          <span className="text-slate-500 block">Repeti??es</span>
                           <input
                             className="w-full bg-dark-800 border border-slate-700 rounded-lg p-2 text-white"
                             value={ex.reps_target}
@@ -1100,8 +1105,8 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
           <div className="bg-dark-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full max-h-[92vh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-white">{editingMeal ? 'Editar Refeição' : 'Inserir Refeição'}</h3>
-                <p className="text-xs text-slate-400">Aluno: {selectedStudent?.nickname || selectedStudent?.name || '—'}</p>
+                <h3 className="text-base font-bold text-white">{editingMeal ? 'Editar Refei??o' : 'Inserir Refei??o'}</h3>
+                <p className="text-xs text-slate-400">Aluno: {selectedStudent?.nickname || selectedStudent?.name || '?'}</p>
               </div>
               <button onClick={() => setMealModalOpen(false)} className="text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
@@ -1118,7 +1123,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
             <div className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-slate-400 block mb-1">Tipo de Refeição</label>
+                  <label className="text-slate-400 block mb-1">Tipo de Refei??o</label>
                   <select
                     value={mealType}
                     onChange={(e) => setMealType(e.target.value as MealType)}
@@ -1139,7 +1144,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
               </div>
 
               <div>
-                <label className="text-slate-400 block mb-1">Título da Refeição*</label>
+                <label className="text-slate-400 block mb-1">T?tulo da Refei??o*</label>
                 <input
                   type="text"
                   value={mealTitle}
@@ -1193,7 +1198,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
               </div>
 
               <div>
-                <label className="text-slate-400 block mb-1">Anotações (opcional)</label>
+                <label className="text-slate-400 block mb-1">Anota??es (opcional)</label>
                 <textarea
                   value={mealNotes}
                   onChange={(e) => setMealNotes(e.target.value)}
@@ -1232,7 +1237,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-white">{editingSupplement ? 'Editar Suplemento' : 'Inserir Suplemento'}</h3>
-                <p className="text-xs text-slate-400">Aluno: {selectedStudent?.nickname || selectedStudent?.name || '—'}</p>
+                <p className="text-xs text-slate-400">Aluno: {selectedStudent?.nickname || selectedStudent?.name || '?'}</p>
               </div>
               <button onClick={() => setSuppModalOpen(false)} className="text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
@@ -1253,7 +1258,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
                   type="text"
                   value={suppName}
                   onChange={(e) => setSuppName(e.target.value)}
-                  placeholder="Ex: Vitamina D3 ou Fórmula Personalizada"
+                  placeholder="Ex: Vitamina D3 ou F?rmula Personalizada"
                   className={inputClass}
                 />
               </div>
@@ -1264,13 +1269,13 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
                   type="text"
                   value={suppDosage}
                   onChange={(e) => setSuppDosage(e.target.value)}
-                  placeholder="Ex: 1 cápsula ou 1 scoop (15g)"
+                  placeholder="Ex: 1 c?psula ou 1 scoop (15g)"
                   className={inputClass}
                 />
               </div>
 
               <div>
-                <label className="text-slate-400 block mb-1">Receita / Composição (se manipulado)</label>
+                <label className="text-slate-400 block mb-1">Receita / Composi??o (se manipulado)</label>
                 <textarea
                   value={suppRecipe}
                   onChange={(e) => setSuppRecipe(e.target.value)}
@@ -1282,12 +1287,12 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-slate-400 block mb-1">Horário de Ingestão</label>
+                  <label className="text-slate-400 block mb-1">Hor?rio de Ingest?o</label>
                   <input
                     type="text"
                     value={suppTime}
                     onChange={(e) => setSuppTime(e.target.value)}
-                    placeholder="Ex: Pela manhã"
+                    placeholder="Ex: Pela manh?ã"
                     className={inputClass}
                   />
                 </div>
@@ -1304,12 +1309,12 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
               </div>
 
               <div>
-                <label className="text-slate-400 block mb-1">Anotações (opcional)</label>
+                <label className="text-slate-400 block mb-1">Anota??es (opcional)</label>
                 <textarea
                   value={suppNotes}
                   onChange={(e) => setSuppNotes(e.target.value)}
                   rows={2}
-                  placeholder="Ex: Tomar com água após o café da manhã"
+                  placeholder="Ex: Tomar com ?gua ap?s o caf? da manh?"
                   className={inputClass}
                 />
               </div>
@@ -1322,7 +1327,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
                   onChange={(e) => setSuppIsCustom(e.target.checked)}
                   className="rounded text-amber-500 bg-dark-800"
                 />
-                <label htmlFor="suppIsCustom" className="text-slate-300">É a Mistura Personalizada exclusiva?</label>
+<label htmlFor="suppIsCustom" className="text-slate-300">? uma mistura personalizada exclusiva?</label>
               </div>
 
               <div className="pt-2 flex gap-2">

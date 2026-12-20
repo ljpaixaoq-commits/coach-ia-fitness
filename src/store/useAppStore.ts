@@ -1650,7 +1650,7 @@ export function useAppStore() {
       linked = profiles.some(p => p.id === profileId && p.professor_id === currentUser.profile_id);
     }
     if (!linked) {
-      throw new Error('Você só pode gerenciar alunos vinculados a você.');
+      throw new Error('Voc? s? pode gerenciar alunos vinculados a voc?.');
     }
   };
 

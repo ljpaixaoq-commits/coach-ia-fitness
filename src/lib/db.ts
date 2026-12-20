@@ -885,11 +885,11 @@ export function syncWorkoutLog(log: WorkoutLog) {
 
 // ── Meal Sync ──────────────────────────────────────────────────
 export function syncMeal(m: Meal) {
-  upsert('refeicoes', toMealColumns(m));
+  return upsert('refeicoes', toMealColumns(m));
 }
 
 export function syncMealItem(item: MealItem) {
-  upsert('refeicao_itens', toMealItemColumns(item));
+  return upsert('refeicao_itens', toMealItemColumns(item));
 }
 
 export async function deleteMeal(id: string) {
@@ -899,12 +899,12 @@ export async function deleteMeal(id: string) {
 
 // ── Water Sync ─────────────────────────────────────────────────
 export function syncWaterLog(log: WaterLog) {
-  insert('registro_agua', toWaterLogColumns(log));
+  return insert('registro_agua', toWaterLogColumns(log));
 }
 
 // ── Supplement Sync ────────────────────────────────────────────
 export function syncSupplement(s: Supplement) {
-  upsert('suplementos', toSupplementColumns(s));
+  return upsert('suplementos', toSupplementColumns(s));
 }
 
 export async function deleteSupplement(id: string) {
@@ -914,7 +914,7 @@ export async function deleteSupplement(id: string) {
 
 // ── Health Metric Sync ─────────────────────────────────────────
 export function syncHealthMetric(h: HealthMetric) {
-  insert('metricas_saude', toHealthMetricColumns(h));
+  return insert('metricas_saude', toHealthMetricColumns(h));
 }
 
 export async function deleteHealthMetric(id: string) {
@@ -923,7 +923,7 @@ export async function deleteHealthMetric(id: string) {
 
 // ── Injury Sync ────────────────────────────────────────────────
 export function syncInjury(i: InjuryPainLog) {
-  upsert('registro_lesoes', toInjuryColumns(i));
+  return upsert('registro_lesoes', toInjuryColumns(i));
 }
 
 export async function deleteInjury(id: string) {
@@ -932,7 +932,7 @@ export async function deleteInjury(id: string) {
 
 // ── Photo Sync ─────────────────────────────────────────────────
 export function syncPhoto(p: EvolutionPhoto) {
-  insert('fotos_evolucao', toPhotoColumns(p));
+  return insert('fotos_evolucao', toPhotoColumns(p));
 }
 
 // ── Goal Sync ──────────────────────────────────────────────────
@@ -954,7 +954,7 @@ export function deleteGoal(id: string) {
 
 // ── AI Message Sync ────────────────────────────────────────────
 export function syncMessage(m: AICoachMessage) {
-  insert('coach_mensagens', toMessageColumns(m));
+  return insert('coach_mensagens', toMessageColumns(m));
 }
 
 // ── AUTH ───────────────────────────────────────────────────────
