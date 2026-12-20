@@ -921,7 +921,24 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
                 </div>
 
                 <div>
-                  <p className="text-xs text-slate-400 mb-1.5">Dias da semana</p>
+                  <p className="text-xs text-slate-400 mb-1.5">Quantidade por semana</p>
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setDays(WEEK_DAYS.slice(0, n).map(d => d.id))}
+                        className={`w-9 h-9 rounded-lg border text-xs font-bold transition-colors ${
+                          days.length === n
+                            ? 'bg-emerald-600/20 border-emerald-500/50 text-emerald-300'
+                            : 'bg-dark-850 border-slate-700 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-slate-400 mb-1.5">Dias da semana (ajuste fino)</p>
                   <div className="flex flex-wrap gap-1.5">
                     {WEEK_DAYS.map(day => {
                       const active = days.includes(day.id);
