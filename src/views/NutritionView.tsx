@@ -156,7 +156,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
 
     const title = mealTitle.trim();
     if (!title) {
-      setFormError('Informe o t?tulo da refei??o.');
+      setFormError('Informe o título da refeição.');
       return;
     }
 
@@ -229,7 +229,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
           className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center space-x-2 shadow-glow-emerald transition-all"
         >
           <Plus className="w-4 h-4" />
-          <span>Registrar Refei??o</span>
+          <span>Registrar Refeição</span>
         </button>
       </div>
 
@@ -325,13 +325,13 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400">Refeições Registradas</h3>
           <span className="text-[11px] text-slate-500">
-            Hoje: {todayMealsCount} refei??o(?es) ? {todayCalories} kcal
+            Hoje: {todayMealsCount} refeição(ões) · {todayCalories} kcal
           </span>
         </div>
         <div className="space-y-3">
           {sortedMeals.length === 0 && (
             <div className="p-6 rounded-2xl bg-dark-850 border border-dashed border-slate-700 text-center text-xs text-slate-500">
-              Nenhuma refei??o registrada. Clique em "Registrar Refei??o" para começar.
+              Nenhuma refeição registrada. Clique em "Registrar Refeição" para começar.
             </div>
           )}
           {sortedMeals.map((meal) => (
