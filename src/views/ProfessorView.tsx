@@ -283,10 +283,6 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
     });
   };
 
-  const toggleDay = (day: number) => {
-    setDays(prev => (prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day].sort((a, b) => a - b)));
-  };
-
   const handleSave = async () => {
     setError('');
     if (!selectedId) {
@@ -922,7 +918,7 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
 
                 <div>
                   <p className="text-xs text-slate-400 mb-1.5">Quantidade por semana</p>
-                  <div className="flex flex-wrap gap-1.5 mb-2">
+                  <div className="flex flex-wrap gap-1.5">
                     {[1, 2, 3, 4, 5, 6, 7].map((n) => (
                       <button
                         key={n}
@@ -937,26 +933,6 @@ export const ProfessorView: React.FC<ProfessorViewProps> = ({
                         {n}
                       </button>
                     ))}
-                  </div>
-                  <p className="text-xs text-slate-400 mb-1.5">Dias da semana (ajuste fino)</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {WEEK_DAYS.map(day => {
-                      const active = days.includes(day.id);
-                      return (
-                        <button
-                          key={day.id}
-                          type="button"
-                          onClick={() => toggleDay(day.id)}
-                          className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-colors ${
-                            active
-                              ? 'bg-emerald-600/20 border-emerald-500/50 text-emerald-300'
-                              : 'bg-dark-850 border-slate-700 text-slate-400 hover:text-slate-200'
-                          }`}
-                        >
-                          {day.label}
-                        </button>
-                      );
-                    })}
                   </div>
                 </div>
               </div>
